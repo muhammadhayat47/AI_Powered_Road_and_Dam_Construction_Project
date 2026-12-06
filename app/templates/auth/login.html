@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}Sign In | InfraOps AI{% endblock %}
+
+{% block auth_content %}
+<div class="row justify-content-center align-items-center min-vh-100 py-5">
+    <div class="col-md-9 col-lg-7 col-xl-6">
+        <div class="card shadow-lg border-0 overflow-hidden">
+            <!-- Header Banner -->
+            <div class="p-4 text-white text-center" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0284c7 100%);">
+                <div class="mb-2">
+                    <i class="fa-solid fa-mountain-city text-warning fa-3x"></i>
+                </div>
+                <h4 class="fw-bold mb-1">InfraOps AI Construction System</h4>
+                <p class="mb-0 text-light opacity-75 small">AI-Powered Road & Dam Project Management and Risk Prediction</p>
+                <small class="badge bg-warning text-dark mt-2">BS Computer Science FYP — University of Peshawar / GPCL</small>
+            </div>
+
+            <!-- Card Body -->
+            <div class="card-body p-4 p-md-5 bg-white">
+                <h5 class="fw-bold text-dark mb-3 text-center">Authorized Portal Sign In</h5>
+                
+                <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small fw-semibold">Username or Institutional Email</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0"><i class="fa-regular fa-envelope text-muted"></i></span>
+                            <input type="text" name="username_or_email" id="loginUser" class="form-control border-start-0" placeholder="e.g. admin or admin@construction.local" required autofocus>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <label class="form-label text-secondary small fw-semibold">Account Password</label>
+                        </div>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-lock text-muted"></i></span>
+                            <input type="password" name="password" id="loginPass" class="form-control border-start-0" placeholder="••••••••••••" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold shadow-sm mb-3" style="background-color: #0f172a; border-color: #0f172a;">
+                        <i class="fa-solid fa-right-to-bracket me-2"></i> Access Project Management Portal
+                    </button>
+                </form>
+
+                <!-- Demo Credentials Quick-Fill for FYP Viva Evaluation -->
+                <div class="mt-4 p-3 rounded border bg-light">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <small class="fw-bold text-dark"><i class="fa-solid fa-key text-warning me-1"></i> FYP Examiner Demo Accounts (Click to Fill):</small>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-dark text-start py-1" onclick="fillLogin('admin', 'Admin@123')">
+                            <strong>Admin</strong>: <code>admin</code> / <code>Admin@123</code> (Full System Access)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary text-start py-1" onclick="fillLogin('manager', 'Manager@123')">
+                            <strong>Project Manager</strong>: <code>manager</code> / <code>Manager@123</code> (Projects, Budgets, Risk)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-success text-start py-1" onclick="fillLogin('supervisor', 'Supervisor@123')">
+                            <strong>Site Supervisor</strong>: <code>supervisor</code> / <code>Supervisor@123</code> (Progress & Inventory)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary text-start py-1" onclick="fillLogin('dataentry', 'Data@123')">
+                            <strong>Data Entry Staff</strong>: <code>dataentry</code> / <code>Data@123</code> (Expenses & Stock Records)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="text-center mt-4">
+                    <small class="text-muted">Developed by <strong>Zimran Ahmad</strong> | Final Year Project 2026</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function fillLogin(user, pass) {
+    document.getElementById('loginUser').value = user;
+    document.getElementById('loginPass').value = pass;
+}
+</script>
+{% endblock %}

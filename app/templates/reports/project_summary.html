@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}Executive Dossier: {{ stats.project.name }}{% endblock %}
+{% block page_title %}Executive Project Dossier{% endblock %}
+{% block page_subtitle %}Printable engineering audit dossier &bull; {{ stats.project.code }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 no-print">
+    <a href="{{ url_for('reports.index') }}" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i> Back to Reports</a>
+    <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">
+        <i class="fa-solid fa-print me-1"></i> Print / Save as PDF
+    </button>
+</div>
+
+<!-- Printable Document Card -->
+<div class="card p-4 bg-white shadow-sm border">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
+        <div>
+            <h3 class="fw-bold mb-1 text-dark">{{ stats.project.name }}</h3>
+            <div class="text-secondary small">
+                <strong>Project Code:</strong> <code>{{ stats.project.code }}</code> &bull; 
+                <strong>Type:</strong> {{ stats.project.type }} Infrastructure &bull; 
+                <strong>Location:</strong> {{ stats.project.location }}
+            </div>
+        </div>
+        <div class="text-end">
+            <span class="badge {% if stats.project.status == 'Active' %}bg-success{% elif stats.project.status == 'Delayed' %}bg-danger{% else %}bg-secondary{% endif %} fs-6 mb-1">
+                {{ stats.project.status }}
+            </span>
+            <small class="d-block text-muted">Generated: {{ generated_at }}</small>
+        </div>
+    </div>
+
+    <!-- Executive KPI Row -->
+    <div class="row g-3 mb-4 text-center">
+        <div class="col-md-3">
+            <div class="p-3 bg-light rounded border">
+                <small class="text-uppercase text-secondary fw-bold" style="font-size: 0.72rem;">Approved Budget</small>
+                <h5 class="fw-bold text-dark my-1">{{ stats.approved_budget|currency }}</h5>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="p-3 bg-light rounded border">
+                <small class="text-uppercase text-secondary fw-bold" style="font-size: 0.72rem;">Recorded Spent</small>
+                <h5 class="fw-bold text-warning my-1">{{ stats.total_spent|currency }}</h5>
+                <small class="text-muted">Utilization: {{ stats.budget_utilization }}%</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="p-3 bg-light rounded border">
+                <small class="text-uppercase text-secondary fw-bold" style="font-size: 0.72rem;">Physical Progress</small>
+                <h5 class="fw-bold text-success my-1">{{ stats.project.overall_progress }}%</h5>
+                <small class="text-muted">Planned: {{ stats.avg_planned_progress }}%</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="p-3 bg-light rounded border">
+                <small class="text-uppercase text-secondary fw-bold" style="font-size: 0.72rem;">Overdue Milestones</small>
+                <h5 class="fw-bold {% if stats.overdue_tasks > 0 %}text-danger{% else %}text-success{% endif %} my-1">
+                    {{ stats.overdue_tasks }} of {{ stats.total_tasks }}
+                </h5>
+                <small class="text-muted">Completed: {{ stats.completed_tasks }}</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Risk Indicator Summary -->
+    {% if baseline_risk %}
+    <div class="p-3 mb-4 rounded border {% if baseline_risk.overall_risk_level == 'High' %}bg-danger-subtle border-danger-subtle{% elif baseline_risk.overall_risk_level == 'Medium' %}bg-warning-subtle border-warning-subtle{% else %}bg-success-subtle border-success-subtle{% endif %}">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-triangle-exclamation me-1"></i> Decision Support Risk Summary</h6>
+            <span class="badge {% if baseline_risk.overall_risk_level == 'High' %}bg-danger{% elif baseline_risk.overall_risk_level == 'Medium' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                Overall: {{ baseline_risk.overall_risk_level }} Risk
+            </span>
+        </div>
+        <div class="row small g-2">
+            <div class="col-md-6">
+                <strong>Budget Risk:</strong> {{ baseline_risk.budget_risk_level }} (CPI: {{ baseline_risk.cpi }}) &bull; {{ baseline_risk.budget_factors[0] if baseline_risk.budget_factors else '' }}
+            </div>
+            <div class="col-md-6">
+                <strong>Schedule Delay Risk:</strong> {{ baseline_risk.schedule_risk_level }} (SPI: {{ baseline_risk.spi }}) &bull; {{ baseline_risk.schedule_factors[0] if baseline_risk.schedule_factors else '' }}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Section 1: Tasks & Schedule -->
+    <h6 class="fw-bold border-bottom pb-2 mb-3"><i class="fa-solid fa-list-check me-2 text-primary"></i> Work Breakdown Structure Tasks</h6>
+    <div class="table-responsive mb-4">
+        <table class="table table-sm table-bordered align-middle" style="font-size: 0.85rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Task Name</th>
+                    <th>WBS Phase</th>
+                    <th>Planned Dates</th>
+                    <th>Progress</th>
+                    <th>Status</th>
+                    <th>Assigned To</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tasks %}
+                <tr>
+                    <td class="fw-bold">{{ t.task_name }}</td>
+                    <td>{{ t.wbs_phase }}</td>
+                    <td>{{ t.planned_start_date|date_fmt }} &rarr; {{ t.planned_end_date|date_fmt }}</td>
+                    <td>{{ t.actual_progress }}% (Plan: {{ t.planned_progress }}%)</td>
+                    <td>
+                        <span class="badge {% if t.status == 'Completed' %}bg-success{% elif t.status == 'Delayed' %}bg-danger{% elif t.status == 'In Progress' %}bg-primary{% else %}bg-secondary{% endif %}" style="font-size: 0.7rem;">
+                            {{ t.status }}
+                        </span>
+                    </td>
+                    <td>{{ t.assigned_user_name or 'Unassigned' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Section 2: Recent Expenses -->
+    <h6 class="fw-bold border-bottom pb-2 mb-3"><i class="fa-solid fa-file-invoice-dollar me-2 text-warning"></i> Recent Project Disbursements</h6>
+    <div class="table-responsive mb-4">
+        <table class="table table-sm table-bordered align-middle" style="font-size: 0.85rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Category</th>
+                    <th>Invoice #</th>
+                    <th>Description</th>
+                    <th class="text-end">Amount (PKR)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in expenses[:10] %}
+                <tr>
+                    <td>{{ e.expense_date|date_fmt }}</td>
+                    <td>{{ e.category }}</td>
+                    <td><code>{{ e.invoice_number or '-' }}</code></td>
+                    <td>{{ e.description or 'Disbursement' }}</td>
+                    <td class="text-end fw-bold">{{ e.amount|currency }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Sign-off Block for Print Dossier -->
+    <div class="row pt-5 mt-4 border-top">
+        <div class="col-4 text-center">
+            <div style="border-top: 1px solid #999; margin: 0 20px; padding-top: 5px;" class="small text-muted">
+                Resident Engineer / Site Supervisor
+            </div>
+        </div>
+        <div class="col-4 text-center">
+            <div style="border-top: 1px solid #999; margin: 0 20px; padding-top: 5px;" class="small text-muted">
+                Project Director (Roads & Dams)
+            </div>
+        </div>
+        <div class="col-4 text-center">
+            <div style="border-top: 1px solid #999; margin: 0 20px; padding-top: 5px;" class="small text-muted">
+                Executive Auditor / Accounts Officer
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

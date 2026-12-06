@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block title %}Edit Project {{ project.code }}{% endblock %}
+{% block page_title %}Edit Project: {{ project.name }}{% endblock %}
+{% block page_subtitle %}Update project status, approved budget allocations, and construction milestones{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-pen-to-square text-primary me-2"></i> Edit Project Record ({{ project.code }})</h6>
+                <span class="badge {% if project.type == 'Road' %}badge-road{% else %}badge-dam{% endif %}">{{ project.type }}</span>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('projects.edit', project_id=project.id) }}">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Project Code</label>
+                            <input type="text" class="form-control" value="{{ project.code }}" disabled>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Project Name *</label>
+                            <input type="text" name="name" class="form-control" value="{{ project.name }}" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Project Status *</label>
+                            <select name="status" class="form-select">
+                                <option value="Planning" {% if project.status == 'Planning' %}selected{% endif %}>Planning</option>
+                                <option value="Active" {% if project.status == 'Active' %}selected{% endif %}>Active / In Progress</option>
+                                <option value="Delayed" {% if project.status == 'Delayed' %}selected{% endif %}>Delayed</option>
+                                <option value="On Hold" {% if project.status == 'On Hold' %}selected{% endif %}>On Hold</option>
+                                <option value="Completed" {% if project.status == 'Completed' %}selected{% endif %}>Completed</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Site Location *</label>
+                            <input type="text" name="location" class="form-control" value="{{ project.location }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Approved Budget (PKR) *</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light">PKR</span>
+                                <input type="number" step="0.01" min="1" name="approved_budget" class="form-control" value="{{ project.approved_budget }}" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Type Specific Specs -->
+                    {% if project.type == 'Road' %}
+                    <div class="p-3 mb-3 rounded bg-light border border-warning-subtle">
+                        <h6 class="fw-bold text-warning-emphasis mb-2"><i class="fa-solid fa-road me-1"></i> Road Specifications</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-secondary">Road Length (km)</label>
+                                <input type="number" step="0.01" min="0.1" name="road_length_km" class="form-control" value="{{ project.road_length_km or '' }}">
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="p-3 mb-3 rounded bg-light border border-info-subtle">
+                        <h6 class="fw-bold text-info-emphasis mb-2"><i class="fa-solid fa-water me-1"></i> Dam Specifications</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-secondary">Reservoir Storage (MCM)</label>
+                                <input type="number" step="0.01" min="0.1" name="dam_capacity_mcm" class="form-control" value="{{ project.dam_capacity_mcm or '' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-secondary">Dam Type</label>
+                                <input type="text" name="dam_type" class="form-control" value="{{ project.dam_type or '' }}">
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Dates & Overall Progress -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Start Date *</label>
+                            <input type="date" name="start_date" class="form-control" value="{{ project.start_date }}" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Planned End Date *</label>
+                            <input type="date" name="planned_end_date" class="form-control" value="{{ project.planned_end_date }}" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Actual End Date</label>
+                            <input type="date" name="actual_end_date" class="form-control" value="{{ project.actual_end_date or '' }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Overall Progress (%)</label>
+                            <div class="input-group">
+                                <input type="number" step="0.1" min="0" max="100" name="overall_progress" class="form-control" value="{{ project.overall_progress }}">
+                                <span class="input-group-text bg-light">%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold text-secondary">Scope & Technical Description</label>
+                        <textarea name="description" class="form-control" rows="3">{{ project.description or '' }}</textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                        <a href="{{ url_for('projects.detail', project_id=project.id) }}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-floppy-disk me-1"></i> Update Project</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

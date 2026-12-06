@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}User Profile{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+{% block page_subtitle %}Manage your account details and password{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-user-gear me-2 text-primary"></i> Account Information</h6>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('auth.profile') }}">
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small fw-semibold">System Username</label>
+                            <input type="text" class="form-control" value="{{ user.username }}" disabled>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small fw-semibold">Email Address</label>
+                            <input type="email" class="form-control" value="{{ user.email }}" disabled>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small fw-semibold">System Role</label>
+                            <input type="text" class="form-control" value="{{ user.role }}" disabled>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small fw-semibold">Full Display Name *</label>
+                            <input type="text" name="full_name" class="form-control" value="{{ user.full_name }}" required>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold border-top pt-3 mb-3 text-secondary"><i class="fa-solid fa-lock me-2"></i> Change Password (Optional)</h6>
+                    
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label class="form-label text-muted small fw-semibold">Current Password</label>
+                            <input type="password" name="current_password" class="form-control" placeholder="Required only if changing password">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small fw-semibold">New Password</label>
+                            <input type="password" name="new_password" class="form-control" placeholder="Min. 6 characters">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small fw-semibold">Confirm New Password</label>
+                            <input type="password" name="confirm_password" class="form-control" placeholder="Re-enter new password">
+                        </div>
+                    </div>
+
+                    <div class="mt-4 text-end">
+                        <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-floppy-disk me-1"></i> Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

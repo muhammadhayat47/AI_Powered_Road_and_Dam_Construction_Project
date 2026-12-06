@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}Material Movement Audit Log{% endblock %}
+{% block page_title %}Material Movement Audit Log{% endblock %}
+{% block page_subtitle %}Historical receipts, site consumption dispatches, and stock reconciliation transactions{% endblock %}
+
+{% block content %}
+<div class="card mb-4 bg-white shadow-sm border-0">
+    <div class="card-body py-3">
+        <form method="GET" action="{{ url_for('inventory.history') }}" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <select name="material_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Materials</option>
+                    {% for m in materials %}
+                    <option value="{{ m.id }}" {% if selected_mat == m.id %}selected{% endif %}>
+                        [{{ m.item_code }}] {{ m.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-5">
+                <select name="project_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Projects</option>
+                    {% for p in projects %}
+                    <option value="{{ p.id }}" {% if selected_proj == p.id %}selected{% endif %}>
+                        [{{ p.code }}] {{ p.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 text-end">
+                <a href="{{ url_for('inventory.index') }}" class="btn btn-sm btn-outline-secondary w-100">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Inventory
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white">
+        <h6 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i> Transaction Records ({{ transactions|length }})</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Material</th>
+                    <th>Type</th>
+                    <th>Quantity</th>
+                    <th>Project Reference</th>
+                    <th>Notes</th>
+                    <th>Recorded By</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if transactions %}
+                    {% for t in transactions %}
+                    <tr>
+                        <td><small class="fw-semibold text-secondary">{{ t.transaction_date|date_fmt }}</small></td>
+                        <td>
+                            <strong>{{ t.material_name }}</strong>
+                            <small class="text-muted d-block">{{ t.item_code }}</small>
+                        </td>
+                        <td>
+                            <span class="badge {% if t.transaction_type == 'Stock Out' %}bg-warning text-dark{% elif t.transaction_type == 'Stock In' %}bg-success{% else %}bg-secondary{% endif %}">
+                                {{ t.transaction_type }}
+                            </span>
+                        </td>
+                        <td><strong>{{ t.quantity|int }} {{ t.unit }}</strong></td>
+                        <td>
+                            {% if t.project_code %}
+                            <a href="{{ url_for('projects.detail', project_id=t.project_id) }}" class="text-decoration-none fw-semibold">
+                                {{ t.project_code }}
+                            </a>
+                            <small class="text-muted d-block text-truncate" style="max-width: 140px;">{{ t.project_name }}</small>
+                            {% else %}
+                            <span class="text-muted small">Central Depot</span>
+                            {% endif %}
+                        </td>
+                        <td><small class="text-muted">{{ t.notes or '-' }}</small></td>
+                        <td><small class="text-muted">{{ t.performed_by_name or 'Site Supervisor' }}</small></td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-5">
+                            <i class="fa-solid fa-dolly fs-3 d-block mb-2"></i>
+                            No stock movement records found matching your filters.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

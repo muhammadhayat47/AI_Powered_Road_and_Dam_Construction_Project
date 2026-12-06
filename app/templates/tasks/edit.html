@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% block title %}Update Task: {{ task.task_name }}{% endblock %}
+{% block page_title %}Update Task & Progress{% endblock %}
+{% block page_subtitle %}{{ task.project_name }} ({{ task.project_code }}) &bull; WBS: {{ task.wbs_phase }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-pen-to-square text-primary me-2"></i> Update Task Status & Progress</h6>
+                <span class="badge bg-light text-dark border">{{ task.project_code }}</span>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('tasks.edit', task_id=task.id) }}">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold text-secondary">Task Title *</label>
+                            <input type="text" name="task_name" class="form-control" value="{{ task.task_name }}" required>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold text-secondary">WBS Phase *</label>
+                            <input type="text" name="wbs_phase" class="form-control" value="{{ task.wbs_phase }}" required>
+                        </div>
+                    </div>
+
+                    <!-- Progress Tracking Row -->
+                    <div class="p-3 mb-3 rounded bg-light border">
+                        <h6 class="fw-bold text-dark mb-3"><i class="fa-solid fa-chart-line text-success me-1"></i> Milestone Progress Tracking</h6>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-secondary">Planned Progress (%)</label>
+                                <div class="input-group">
+                                    <input type="number" step="0.1" min="0" max="100" name="planned_progress" class="form-control" value="{{ task.planned_progress }}">
+                                    <span class="input-group-text bg-light">%</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-secondary text-primary">Actual Progress (%) *</label>
+                                <div class="input-group">
+                                    <input type="number" step="0.1" min="0" max="100" name="actual_progress" class="form-control fw-bold text-primary" value="{{ task.actual_progress }}" required>
+                                    <span class="input-group-text bg-primary text-white">%</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold text-secondary">Current Task Status *</label>
+                                <select name="status" class="form-select">
+                                    <option value="Pending" {% if task.status == 'Pending' %}selected{% endif %}>Pending</option>
+                                    <option value="In Progress" {% if task.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                                    <option value="Completed" {% if task.status == 'Completed' %}selected{% endif %}>Completed</option>
+                                    <option value="Delayed" {% if task.status == 'Delayed' %}selected{% endif %}>Delayed</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dates Row -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Planned Start *</label>
+                            <input type="date" name="planned_start_date" class="form-control" value="{{ task.planned_start_date }}" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Planned End *</label>
+                            <input type="date" name="planned_end_date" class="form-control" value="{{ task.planned_end_date }}" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Actual Start</label>
+                            <input type="date" name="actual_start_date" class="form-control" value="{{ task.actual_start_date or '' }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Actual End</label>
+                            <input type="date" name="actual_end_date" class="form-control" value="{{ task.actual_end_date or '' }}">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Priority</label>
+                            <select name="priority" class="form-select">
+                                <option value="Low" {% if task.priority == 'Low' %}selected{% endif %}>Low</option>
+                                <option value="Medium" {% if task.priority == 'Medium' %}selected{% endif %}>Medium</option>
+                                <option value="High" {% if task.priority == 'High' %}selected{% endif %}>High</option>
+                                <option value="Critical" {% if task.priority == 'Critical' %}selected{% endif %}>Critical</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Assigned Personnel</label>
+                            <select name="assigned_to" class="form-select">
+                                <option value="">-- Unassigned --</option>
+                                {% for u in users %}
+                                <option value="{{ u.id }}" {% if task.assigned_to == u.id %}selected{% endif %}>{{ u.full_name }} ({{ u.role }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold text-secondary">Technical Description & Field Notes</label>
+                        <textarea name="description" class="form-control" rows="3">{{ task.description or '' }}</textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                        <a href="{{ url_for('tasks.index', project_id=task.project_id) }}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-floppy-disk me-1"></i> Save Task Progress</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

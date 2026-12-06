@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Access Denied (403){% endblock %}
+{% block page_title %}Access Denied{% endblock %}
+{% block content %}
+<div class="card text-center p-5 mx-auto" style="max-width: 600px;">
+    <div class="mb-3 text-danger"><i class="fa-solid fa-ban fa-4x"></i></div>
+    <h3 class="fw-bold">403 - Permission Denied</h3>
+    <p class="text-muted">You do not possess the required role permissions to perform this operation or view this resource.</p>
+    <div>
+        <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary"><i class="fa-solid fa-house me-1"></i> Return to Dashboard</a>
+    </div>
+</div>
+{% endblock %}

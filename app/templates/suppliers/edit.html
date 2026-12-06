@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}Edit {{ s.name }} | Suppliers{% endblock %}
+{% block page_title %}Edit Supplier{% endblock %}
+{% block page_subtitle %}Update company details, contact information, and commercial terms for {{ s.supplier_code }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-lg-9">
+
+<form method="POST" action="{{ url_for('suppliers.edit', sid=s.id) }}">
+    <!-- Company & Vendor Info -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-warning text-dark fw-semibold">
+            <i class="fa-solid fa-pen-to-square me-2"></i>Vendor Details — {{ s.supplier_code }}
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Supplier Code</label>
+                    <input type="text" class="form-control bg-light" value="{{ s.supplier_code }}" readonly>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Company / Supplier Name <span class="text-danger">*</span></label>
+                    <input type="text" name="name" value="{{ s.name }}" class="form-control" required placeholder="e.g. Pakistan State Oil">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Category <span class="text-danger">*</span></label>
+                    <select name="category" class="form-select" required>
+                        <option value="">— Select Category —</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}" {% if s.category == cat %}selected{% endif %}>{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Contact Person</label>
+                    <input type="text" name="contact_person" value="{{ s.contact_person or '' }}" class="form-control" placeholder="Account manager name">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Phone Number <span class="text-danger">*</span></label>
+                    <input type="tel" name="phone" value="{{ s.phone }}" class="form-control" required placeholder="+92-300-1234567">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Email Address</label>
+                    <input type="email" name="email" value="{{ s.email or '' }}" class="form-control" placeholder="vendor@domain.com">
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold">Physical / Office Address</label>
+                    <textarea name="address" class="form-control" rows="2" placeholder="Street, City, Province">{{ s.address or '' }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Commercial & Payment Terms -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-success text-white fw-semibold">
+            <i class="fa-solid fa-credit-card me-2"></i>Commercial &amp; Financial Terms
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Tax Registration (NTN / GST)</label>
+                    <input type="text" name="tax_number" value="{{ s.tax_number or '' }}" class="form-control" placeholder="e.g. NTN-1234567-8">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Payment Terms</label>
+                    <select name="payment_terms" class="form-select">
+                        {% for pt in payment_terms %}
+                        <option value="{{ pt }}" {% if s.payment_terms == pt %}selected{% endif %}>{{ pt }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="Active" {% if s.status == 'Active' %}selected{% endif %}>Active</option>
+                        <option value="Inactive" {% if s.status == 'Inactive' %}selected{% endif %}>Inactive</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Banking Details</label>
+                    <input type="text" name="bank_details" value="{{ s.bank_details or '' }}" class="form-control" placeholder="Bank Name &amp; IBAN / Account Number">
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold">Notes / Special Agreements</label>
+                    <textarea name="notes" class="form-control" rows="2" placeholder="Delivery SLAs, discount tiers, credit terms">{{ s.notes or '' }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 mb-4">
+        <button type="submit" class="btn btn-warning px-4"><i class="fa-solid fa-floppy-disk me-1"></i> Update Supplier</button>
+        <a href="{{ url_for('suppliers.detail', sid=s.id) }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+
+</div>
+</div>
+{% endblock %}

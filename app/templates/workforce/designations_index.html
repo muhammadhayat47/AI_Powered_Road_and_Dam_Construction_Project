@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Designations & Roles{% endblock %}
+{% block page_title %}Designations &amp; Roles{% endblock %}
+{% block page_subtitle %}Manage workforce designation categories{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <span class="badge bg-primary fs-6">{{ designations|length }} Designations</span>
+    {% if current_user_role == 'Admin' %}
+    <a href="{{ url_for('workforce.designations_create') }}" class="btn btn-primary">
+        <i class="fa-solid fa-plus me-1"></i>Add Designation
+    </a>
+    {% endif %}
+</div>
+
+{% if designations %}
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Default Type</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    {% if current_user_role == 'Admin' %}<th>Actions</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+            {% for d in designations %}
+            <tr class="{% if d.status == 'Inactive' %}text-muted{% endif %}">
+                <td class="fw-semibold">{{ d.name }}</td>
+                <td>{{ d.category or '—' }}</td>
+                <td>{{ d.default_employment_type or '—' }}</td>
+                <td>
+                    {% if d.status == 'Active' %}
+                        <span class="badge bg-success">Active</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Inactive</span>
+                    {% endif %}
+                </td>
+                <td>{{ d.created_at | date_fmt if d.created_at else '—' }}</td>
+                {% if current_user_role == 'Admin' %}
+                <td>
+                    <div class="d-flex gap-1">
+                        <a href="{{ url_for('workforce.designations_edit', did=d.id) }}" class="btn btn-sm btn-outline-warning" title="Edit"><i class="fa-solid fa-pencil"></i></a>
+                        <form method="POST" action="{{ url_for('workforce.designations_toggle', did=d.id) }}">
+                            <button class="btn btn-sm btn-outline-{% if d.status == 'Active' %}secondary{% else %}success{% endif %}" title="Toggle Status">
+                                <i class="fa-solid fa-{% if d.status == 'Active' %}pause{% else %}play{% endif %}"></i>
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ url_for('workforce.designations_delete', did=d.id) }}"
+                              onsubmit="return confirm('Delete designation: {{ d.name }}?');">
+                            <button class="btn btn-sm btn-outline-danger" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                        </form>
+                    </div>
+                </td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card shadow-sm p-5 text-center text-muted">
+    <i class="fa-solid fa-briefcase fa-3x mb-3"></i>
+    <h5>No Designations Found</h5>
+    <a href="{{ url_for('workforce.designations_create') }}" class="btn btn-primary mt-2">Add First Designation</a>
+</div>
+{% endif %}
+{% endblock %}

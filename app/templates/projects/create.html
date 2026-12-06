@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% block title %}Register Construction Project{% endblock %}
+{% block page_title %}Register New Construction Project{% endblock %}
+{% block page_subtitle %}Create a new Road or Dam infrastructure project record with approved budget and dates{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-folder-plus text-primary me-2"></i> Project Registration Form</h6>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('projects.create') }}">
+                    <!-- Row 1: Code, Name, Type -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Project Code *</label>
+                            <input type="text" name="code" class="form-control text-uppercase" placeholder="e.g. RD-2026-004" value="{{ form_data.get('code', '') }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Project Name *</label>
+                            <input type="text" name="name" class="form-control" placeholder="e.g. Kohat-Hangu Bypass Dualization" value="{{ form_data.get('name', '') }}" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary">Infrastructure Type *</label>
+                            <select name="type" id="projectTypeSelect" class="form-select" required onchange="toggleTypeFields()">
+                                <option value="Road" {% if form_data.get('type') == 'Road' %}selected{% endif %}>Road / Highway</option>
+                                <option value="Dam" {% if form_data.get('type') == 'Dam' %}selected{% endif %}>Dam / Reservoir</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Row 2: Location & Approved Budget -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Site Location / District *</label>
+                            <input type="text" name="location" class="form-control" placeholder="e.g. Khyber District / Swat River Valley" value="{{ form_data.get('location', '') }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Approved Budget (PKR) *</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light">PKR</span>
+                                <input type="number" step="0.01" min="1" name="approved_budget" class="form-control" placeholder="e.g. 75000000" value="{{ form_data.get('approved_budget', '') }}" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 3: Road-Specific Fields (Hidden if Dam) -->
+                    <div id="roadFieldsBlock" class="p-3 mb-3 rounded bg-light border border-warning-subtle">
+                        <h6 class="fw-bold text-warning-emphasis mb-2"><i class="fa-solid fa-road me-1"></i> Road Infrastructure Specifications</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-secondary">Road Length (in Kilometers)</label>
+                                <input type="number" step="0.01" min="0.1" name="road_length_km" class="form-control" placeholder="e.g. 45.20" value="{{ form_data.get('road_length_km', '') }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 4: Dam-Specific Fields (Hidden if Road) -->
+                    <div id="damFieldsBlock" class="p-3 mb-3 rounded bg-light border border-info-subtle" style="display: none;">
+                        <h6 class="fw-bold text-info-emphasis mb-2"><i class="fa-solid fa-water me-1"></i> Dam & Reservoir Specifications</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-secondary">Reservoir Storage Capacity (MCM - Million Cubic Meters)</label>
+                                <input type="number" step="0.01" min="0.1" name="dam_capacity_mcm" class="form-control" placeholder="e.g. 185.50" value="{{ form_data.get('dam_capacity_mcm', '') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-secondary">Structural Dam Type</label>
+                                <select name="dam_type" class="form-select">
+                                    <option value="Concrete Gravity">Concrete Gravity Dam</option>
+                                    <option value="Concrete-Faced Rockfill (CFRD)">Concrete-Faced Rockfill (CFRD)</option>
+                                    <option value="Roller Compacted Concrete (RCC)">Roller Compacted Concrete (RCC)</option>
+                                    <option value="Earthfill Embankment">Earthfill Embankment Dam</option>
+                                    <option value="Arch Dam">Arch Dam</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 5: Dates & Status -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-secondary">Start Date *</label>
+                            <input type="date" name="start_date" class="form-control" value="{{ form_data.get('start_date', '') }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-secondary">Planned Completion Date *</label>
+                            <input type="date" name="planned_end_date" class="form-control" value="{{ form_data.get('planned_end_date', '') }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-secondary">Initial Project Status</label>
+                            <select name="status" class="form-select">
+                                <option value="Planning" selected>Planning</option>
+                                <option value="Active">Active / In Progress</option>
+                                <option value="On Hold">On Hold</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Row 6: Description -->
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold text-secondary">Scope of Construction & Description</label>
+                        <textarea name="description" class="form-control" rows="3" placeholder="Provide construction engineering scope, technical notes, or key contractual parameters...">{{ form_data.get('description', '') }}</textarea>
+                    </div>
+
+                    <!-- Form Actions -->
+                    <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                        <a href="{{ url_for('projects.index') }}" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i> Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-check me-1"></i> Save & Register Project</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleTypeFields() {
+    const select = document.getElementById('projectTypeSelect');
+    const roadBlock = document.getElementById('roadFieldsBlock');
+    const damBlock = document.getElementById('damFieldsBlock');
+
+    if (select.value === 'Road') {
+        roadBlock.style.display = 'block';
+        damBlock.style.display = 'none';
+    } else {
+        roadBlock.style.display = 'none';
+        damBlock.style.display = 'block';
+    }
+}
+document.addEventListener('DOMContentLoaded', toggleTypeFields);
+</script>
+{% endblock %}

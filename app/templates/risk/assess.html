@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% block title %}Risk Assessment: {{ project.name }}{% endblock %}
+{% block page_title %}AI Risk Assessment: {{ project.name }}{% endblock %}
+{% block page_subtitle %}Infrastructure Decision Support &bull; {{ project.code }} ({{ project.type }}){% endblock %}
+
+{% block content %}
+<!-- Project Metadata Strip -->
+<div class="card mb-4 bg-white shadow-sm border-0">
+    <div class="card-body py-3">
+        <div class="row align-items-center g-3">
+            <div class="col-md-3">
+                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Approved Budget</small>
+                <div class="fw-bold text-dark fs-6">{{ baseline.approved_budget|currency }}</div>
+                <small class="text-muted">Spent: {{ baseline.actual_spent|currency }} ({{ baseline.budget_utilization }}%)</small>
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Physical Progress</small>
+                <div class="fw-bold text-dark fs-6">{{ baseline.actual_progress }}%</div>
+                <small class="text-muted">Planned: {{ baseline.planned_progress }}% (Variance: {{ baseline.progress_variance }}%)</small>
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Schedule Milestones</small>
+                <div class="fw-bold text-dark fs-6">{{ baseline.total_tasks }} Total Tasks</div>
+                <small class="{% if baseline.overdue_tasks > 0 %}text-danger fw-bold{% else %}text-success{% endif %}">
+                    {{ baseline.overdue_tasks }} Overdue ({{ baseline.critical_overdue }} Critical)
+                </small>
+            </div>
+            <div class="col-md-3 text-md-end text-start">
+                {% if current_user_role in ['Admin', 'Project Manager'] %}
+                <form method="POST" action="{{ url_for('risk.save_assessment', project_id=project.id) }}" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-primary">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save to Audit Records
+                    </button>
+                </form>
+                {% endif %}
+                <a href="{{ url_for('projects.detail', project_id=project.id) }}" class="btn btn-sm btn-outline-secondary">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Project Hub
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Primary Assessment Results: Baseline vs Machine Learning -->
+<div class="row g-4 mb-4">
+    <!-- Rule-Based Baseline Engine -->
+    <div class="col-lg-6">
+        <div class="card h-100 border-primary-subtle">
+            <div class="card-header bg-primary bg-opacity-10 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold text-primary"><i class="fa-solid fa-calculator me-2"></i> Transparent Rule-Based Baseline (PMBOK EVM)</h6>
+                <span class="badge bg-primary">Deterministic Ground Truth</span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3 text-center mb-4">
+                    <div class="col-6">
+                        <div class="p-3 rounded border {% if baseline.budget_risk_level == 'High' %}bg-danger-subtle border-danger-subtle{% elif baseline.budget_risk_level == 'Medium' %}bg-warning-subtle border-warning-subtle{% else %}bg-success-subtle border-success-subtle{% endif %}">
+                            <small class="text-uppercase fw-bold d-block text-secondary" style="font-size: 0.72rem;">Budget Overrun Risk</small>
+                            <h4 class="fw-bold my-1 {% if baseline.budget_risk_level == 'High' %}text-danger{% elif baseline.budget_risk_level == 'Medium' %}text-warning-emphasis{% else %}text-success{% endif %}">
+                                {{ baseline.budget_risk_level }}
+                            </h4>
+                            <small class="fw-semibold">Score: {{ baseline.budget_risk_score }}/100 &bull; CPI: {{ baseline.cpi }}</small>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-3 rounded border {% if baseline.schedule_risk_level == 'High' %}bg-danger-subtle border-danger-subtle{% elif baseline.schedule_risk_level == 'Medium' %}bg-warning-subtle border-warning-subtle{% else %}bg-success-subtle border-success-subtle{% endif %}">
+                            <small class="text-uppercase fw-bold d-block text-secondary" style="font-size: 0.72rem;">Schedule Delay Risk</small>
+                            <h4 class="fw-bold my-1 {% if baseline.schedule_risk_level == 'High' %}text-danger{% elif baseline.schedule_risk_level == 'Medium' %}text-warning-emphasis{% else %}text-success{% endif %}">
+                                {{ baseline.schedule_risk_level }}
+                            </h4>
+                            <small class="fw-semibold">Score: {{ baseline.schedule_risk_score }}/100 &bull; SPI: {{ baseline.spi }}</small>
+                        </div>
+                    </div>
+                </div>
+
+                <h6 class="fw-bold text-dark small mb-2"><i class="fa-solid fa-list-ul me-1 text-primary"></i> Budget Overrun Contributing Factors:</h6>
+                <ul class="list-group list-group-flush mb-3" style="font-size: 0.85rem;">
+                    {% for factor in baseline.budget_factors %}
+                    <li class="list-group-item px-0 py-1 border-0 text-secondary">
+                        <i class="fa-solid fa-angle-right text-primary me-1"></i> {{ factor }}
+                    </li>
+                    {% endfor %}
+                </ul>
+
+                <h6 class="fw-bold text-dark small mb-2"><i class="fa-solid fa-list-ul me-1 text-danger"></i> Schedule Delay Contributing Factors:</h6>
+                <ul class="list-group list-group-flush mb-0" style="font-size: 0.85rem;">
+                    {% for factor in baseline.schedule_factors %}
+                    <li class="list-group-item px-0 py-1 border-0 text-secondary">
+                        <i class="fa-solid fa-angle-right text-danger me-1"></i> {{ factor }}
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scikit-Learn Model Prediction -->
+    <div class="col-lg-6">
+        <div class="card h-100 border-info-subtle">
+            <div class="card-header bg-info bg-opacity-10 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold text-dark"><i class="fa-solid fa-brain me-2 text-info"></i> Machine Learning Model (Random Forest)</h6>
+                <span class="badge bg-dark">Empirical scikit-learn</span>
+            </div>
+            <div class="card-body">
+                {% if ml_result %}
+                <div class="row g-3 text-center mb-4">
+                    <div class="col-6">
+                        <div class="p-3 rounded border {% if ml_result.budget_risk == 'High' %}bg-danger-subtle border-danger-subtle{% elif ml_result.budget_risk == 'Medium' %}bg-warning-subtle border-warning-subtle{% else %}bg-success-subtle border-success-subtle{% endif %}">
+                            <small class="text-uppercase fw-bold d-block text-secondary" style="font-size: 0.72rem;">ML Budget Risk</small>
+                            <h4 class="fw-bold my-1 {% if ml_result.budget_risk == 'High' %}text-danger{% elif ml_result.budget_risk == 'Medium' %}text-warning-emphasis{% else %}text-success{% endif %}">
+                                {{ ml_result.budget_risk }}
+                            </h4>
+                            <small class="text-muted">Model Confidence: <strong>{{ ml_result.budget_confidence }}%</strong></small>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-3 rounded border {% if ml_result.schedule_risk == 'High' %}bg-danger-subtle border-danger-subtle{% elif ml_result.schedule_risk == 'Medium' %}bg-warning-subtle border-warning-subtle{% else %}bg-success-subtle border-success-subtle{% endif %}">
+                            <small class="text-uppercase fw-bold d-block text-secondary" style="font-size: 0.72rem;">ML Schedule Risk</small>
+                            <h4 class="fw-bold my-1 {% if ml_result.schedule_risk == 'High' %}text-danger{% elif ml_result.schedule_risk == 'Medium' %}text-warning-emphasis{% else %}text-success{% endif %}">
+                                {{ ml_result.schedule_risk }}
+                            </h4>
+                            <small class="text-muted">Model Confidence: <strong>{{ ml_result.schedule_confidence }}%</strong></small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <small class="fw-bold text-secondary d-block mb-1">Budget Risk Class Probabilities:</small>
+                    <div class="progress mb-2" style="height: 18px;">
+                        <div class="progress-bar bg-success" style="width: {{ ml_result.budget_probabilities.Low }}%;" title="Low: {{ ml_result.budget_probabilities.Low }}%">Low {{ ml_result.budget_probabilities.Low }}%</div>
+                        <div class="progress-bar bg-warning text-dark" style="width: {{ ml_result.budget_probabilities.Medium }}%;" title="Medium: {{ ml_result.budget_probabilities.Medium }}%">Med {{ ml_result.budget_probabilities.Medium }}%</div>
+                        <div class="progress-bar bg-danger" style="width: {{ ml_result.budget_probabilities.High }}%;" title="High: {{ ml_result.budget_probabilities.High }}%">High {{ ml_result.budget_probabilities.High }}%</div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <small class="fw-bold text-secondary d-block mb-1">Schedule Delay Class Probabilities:</small>
+                    <div class="progress mb-2" style="height: 18px;">
+                        <div class="progress-bar bg-success" style="width: {{ ml_result.schedule_probabilities.Low }}%;" title="Low: {{ ml_result.schedule_probabilities.Low }}%">Low {{ ml_result.schedule_probabilities.Low }}%</div>
+                        <div class="progress-bar bg-warning text-dark" style="width: {{ ml_result.schedule_probabilities.Medium }}%;" title="Medium: {{ ml_result.schedule_probabilities.Medium }}%">Med {{ ml_result.schedule_probabilities.Medium }}%</div>
+                        <div class="progress-bar bg-danger" style="width: {{ ml_result.schedule_probabilities.High }}%;" title="High: {{ ml_result.schedule_probabilities.High }}%">High {{ ml_result.schedule_probabilities.High }}%</div>
+                    </div>
+                </div>
+
+                <div class="p-2 rounded bg-light border" style="font-size: 0.75rem;">
+                    <strong>Model Metadata:</strong> Trained Random Forest Estimator &bull; 11 Construction Features &bull; Tested on 20% holdout split.
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-muted">
+                    <i class="fa-solid fa-triangle-exclamation text-warning fs-3 d-block mb-2"></i>
+                    ML Model inference unavailable. The transparent rule-based baseline serves as the decision support engine.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Engineering Recommendations -->
+<div class="card mb-4 border-warning-subtle">
+    <div class="card-header bg-warning bg-opacity-10">
+        <h6 class="mb-0 fw-bold text-warning-emphasis"><i class="fa-solid fa-compass-drafting me-2"></i> Targeted Civil Engineering Action Plan</h6>
+    </div>
+    <div class="card-body">
+        <ul class="mb-0">
+            {% for rec in baseline.recommendations %}
+            <li class="mb-2 text-dark fw-semibold">{{ rec }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+
+<!-- Assessment History -->
+{% if history %}
+<div class="card">
+    <div class="card-header bg-white">
+        <h6 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i> Past Assessment Log for this Project</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+            <thead>
+                <tr>
+                    <th>Date & Time</th>
+                    <th>Budget Overrun Risk</th>
+                    <th>Schedule Delay Risk</th>
+                    <th>Overall Status</th>
+                    <th>Assessor</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in history %}
+                <tr>
+                    <td>{{ h.assessment_date|date_fmt }}</td>
+                    <td>
+                        <span class="badge {% if h.budget_risk_level == 'High' %}badge-risk-high{% elif h.budget_risk_level == 'Medium' %}badge-risk-medium{% else %}badge-risk-low{% endif %}">
+                            {{ h.budget_risk_level }} (Score: {{ h.budget_risk_score }})
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge {% if h.schedule_risk_level == 'High' %}badge-risk-high{% elif h.schedule_risk_level == 'Medium' %}badge-risk-medium{% else %}badge-risk-low{% endif %}">
+                            {{ h.schedule_risk_level }} (Score: {{ h.schedule_risk_score }})
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge {% if h.overall_risk_status == 'High' %}bg-danger{% elif h.overall_risk_status == 'Medium' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                            {{ h.overall_risk_status }}
+                        </span>
+                    </td>
+                    <td><small class="text-muted">{{ h.assessor_name or 'System Evaluation' }}</small></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

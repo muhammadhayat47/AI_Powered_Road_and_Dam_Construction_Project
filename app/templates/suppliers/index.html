@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% block title %}Supplier Management{% endblock %}
+{% block page_title %}Suppliers &amp; Vendors{% endblock %}
+{% block page_subtitle %}Manage approved construction material, fuel, equipment &amp; service providers{% endblock %}
+
+{% block content %}
+<!-- Top Metrics Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-primary border-4">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small text-uppercase fw-semibold">Total Suppliers</span>
+                    <h3 class="mb-0 fw-bold">{{ total_suppliers }}</h3>
+                    <small class="text-success"><i class="fa-solid fa-circle-check me-1"></i>{{ active_suppliers }} Active</small>
+                </div>
+                <div class="rounded-circle bg-primary-subtle text-primary p-3">
+                    <i class="fa-solid fa-truck-field fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-success border-4">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small text-uppercase fw-semibold">Categories Covered</span>
+                    <h3 class="mb-0 fw-bold">{{ categories|length }}</h3>
+                    <small class="text-muted">Fuel, Cement, Steel, Machinery</small>
+                </div>
+                <div class="rounded-circle bg-success-subtle text-success p-3">
+                    <i class="fa-solid fa-boxes-packing fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-danger border-4">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small text-uppercase fw-semibold">Total Outstanding Payables</span>
+                    <h3 class="mb-0 fw-bold text-danger">{{ total_payables | currency }}</h3>
+                    <small class="text-muted">Actual unpaid invoice balances</small>
+                </div>
+                <div class="rounded-circle bg-danger-subtle text-danger p-3">
+                    <i class="fa-solid fa-file-invoice-dollar fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Action Bar & Filter Form -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Search Suppliers</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-search text-muted"></i></span>
+                    <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="Supplier name, code, contact, phone…">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Category</label>
+                <select name="category" class="form-select form-select-sm">
+                    <option value="All">All Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="All">All Statuses</option>
+                    <option value="Active" {% if selected_status == 'Active' %}selected{% endif %}>Active</option>
+                    <option value="Inactive" {% if selected_status == 'Inactive' %}selected{% endif %}>Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary w-50"><i class="fa-solid fa-filter me-1"></i> Filter</button>
+                <a href="{{ url_for('suppliers.index') }}" class="btn btn-sm btn-outline-secondary w-50">Reset</a>
+                {% if current_user_role in ['Admin', 'Project Manager'] %}
+                <a href="{{ url_for('suppliers.create') }}" class="btn btn-sm btn-success text-nowrap"><i class="fa-solid fa-plus me-1"></i> Add Supplier</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Suppliers Table -->
+{% if suppliers %}
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Code</th>
+                    <th>Supplier / Company</th>
+                    <th>Category</th>
+                    <th>Contact Person</th>
+                    <th>Phone</th>
+                    <th>Payment Terms</th>
+                    <th>Outstanding Payable</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in suppliers %}
+                <tr>
+                    <td><code>{{ s.supplier_code }}</code></td>
+                    <td>
+                        <a href="{{ url_for('suppliers.detail', sid=s.id) }}" class="fw-bold text-decoration-none text-dark">
+                            {{ s.name }}
+                        </a>
+                        {% if s.tax_number %}
+                        <div class="text-muted small" style="font-size:0.75rem;">NTN: {{ s.tax_number }}</div>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge bg-light text-dark border">{{ s.category }}</span></td>
+                    <td>{{ s.contact_person or '—' }}</td>
+                    <td>{{ s.phone }}</td>
+                    <td><small class="text-muted">{{ s.payment_terms }}</small></td>
+                    <td>
+                        {% if s.outstanding_balance > 0 %}
+                        <span class="badge bg-danger-subtle text-danger fw-bold">{{ s.outstanding_balance | currency }}</span>
+                        {% else %}
+                        <span class="badge bg-success-subtle text-success">PKR 0.00</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if s.status == 'Active' %}
+                        <span class="badge bg-success">Active</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm">
+                            <a href="{{ url_for('suppliers.detail', sid=s.id) }}" class="btn btn-outline-primary" title="View Profile">
+                                <i class="fa-solid fa-eye"></i>
+                            </a>
+                            {% if current_user_role in ['Admin', 'Project Manager'] %}
+                            <a href="{{ url_for('suppliers.edit', sid=s.id) }}" class="btn btn-outline-warning" title="Edit">
+                                <i class="fa-solid fa-pencil"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<nav class="mt-4">
+    <ul class="pagination pagination-sm justify-content-center">
+        {% for p in range(1, total_pages + 1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('suppliers.index', page=p, search=search, category=selected_category, status=selected_status) }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+    </ul>
+</nav>
+{% endif %}
+
+{% else %}
+<div class="card shadow-sm text-center py-5">
+    <div class="card-body">
+        <i class="fa-solid fa-truck-ramp-box fa-3x text-muted mb-3"></i>
+        <h5 class="fw-bold">No Suppliers Found</h5>
+        <p class="text-muted">No suppliers match your active filter criteria.</p>
+        {% if current_user_role in ['Admin', 'Project Manager'] %}
+        <a href="{{ url_for('suppliers.create') }}" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i> Register New Supplier</a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}

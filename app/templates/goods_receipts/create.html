@@ -1,0 +1,526 @@
+{% extends 'base.html' %}
+{% block title %}Create Goods Receipt (GRN){% endblock %}
+{% block page_title %}Register Goods Receipt Note (GRN){% endblock %}
+{% block page_subtitle %}Log material delivery intake, verify site quality inspections, and update inventory stock{% endblock %}
+
+{% block content %}
+<form method="POST" action="{{ url_for('goods_receipts.create') }}" id="grnForm">
+    <div class="row g-4">
+        <!-- Main Form Details -->
+        <div class="col-lg-8">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold"><i class="fa-solid fa-file-lines me-2 text-primary"></i> Receipt Information</h6>
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                        Draft Number: {{ auto_grn }}
+                    </span>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <!-- Linked Purchase Order -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Link to Purchase Order <small class="text-muted">(Optional)</small>
+                            </label>
+                            <select name="po_id" id="poSelect" class="form-select">
+                                <option value="">-- Direct Receipt (No PO Linked) --</option>
+                                {% for po in pos %}
+                                <option value="{{ po.id }}" 
+                                    {% if (selected_po and selected_po.id == po.id) or (form_data.po_id|string == po.id|string) %}selected{% endif %}
+                                    data-supplier="{{ po.supplier_id }}"
+                                    data-project="{{ po.project_id }}"
+                                    data-supplier-name="{{ po.supplier_name }}"
+                                    data-project-name="{{ po.project_name }}">
+                                    {{ po.po_number }} &bull; {{ po.supplier_name[:25] }} ({{ po.status }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <div class="form-text">Selecting an approved PO auto-loads ordered line items and updates PO fulfillment.</div>
+                        </div>
+
+                        <!-- Delivery Date -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Delivery Date <span class="text-danger">*</span></label>
+                            <input type="date" name="delivery_date" class="form-control" required
+                                   value="{{ form_data.delivery_date or '' }}" id="deliveryDate">
+                        </div>
+
+                        <!-- Supplier -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Supplier / Vendor <span class="text-danger">*</span></label>
+                            <select name="supplier_id" id="supplierSelect" class="form-select" required>
+                                <option value="">-- Select Supplier --</option>
+                                {% for s in suppliers %}
+                                <option value="{{ s.id }}" {% if (selected_po and selected_po.supplier_id == s.id) or (form_data.supplier_id|string == s.id|string) %}selected{% endif %}>
+                                    {{ s.name }} ({{ s.supplier_code }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Project -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Receiving Project <span class="text-danger">*</span></label>
+                            <select name="project_id" id="projectSelect" class="form-select" required>
+                                <option value="">-- Select Project --</option>
+                                {% for p in projects %}
+                                <option value="{{ p.id }}" {% if (selected_po and selected_po.project_id == p.id) or (form_data.project_id|string == p.id|string) %}selected{% endif %}>
+                                    [{{ p.code }}] {{ p.name }} ({{ p.type }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Delivery Note Number (Challan #) -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Delivery Note / Bilty / Challan #</label>
+                            <input type="text" name="delivery_note_number" class="form-control" placeholder="e.g. DC-98421 or Bilty-2026"
+                                   value="{{ form_data.delivery_note_number or '' }}">
+                        </div>
+
+                        <!-- Initial Intake Status -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Intake Verification Status <span class="text-danger">*</span></label>
+                            <select name="status" class="form-select">
+                                <option value="Verified" {% if form_data.status == 'Verified' or not form_data.status %}selected{% endif %}>
+                                    Verified (Immediately updates material stock &amp; PO)
+                                </option>
+                                <option value="Draft" {% if form_data.status == 'Draft' %}selected{% endif %}>
+                                    Draft (Requires subsequent QA verification before stock updates)
+                                </option>
+                            </select>
+                        </div>
+
+                        <!-- General Notes -->
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Inspection &amp; Site Notes</label>
+                            <textarea name="notes" class="form-control" rows="2" placeholder="e.g. Visual quality inspected, no bag tears, weighbridge slip verified...">{{ form_data.notes or '' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Line Items Table -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold"><i class="fa-solid fa-list-check me-2 text-primary"></i> Delivered Line Items</h6>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="addRowBtn">
+                        <i class="fa-solid fa-plus me-1"></i> Add Custom Row
+                    </button>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle mb-0" id="itemsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 32%;">Item Description &amp; Catalog Link <span class="text-danger">*</span></th>
+                                    <th style="width: 14%;">Qty Recv <span class="text-danger">*</span></th>
+                                    <th style="width: 14%;">Qty Accp <span class="text-danger">*</span></th>
+                                    <th style="width: 12%;">Qty Rej</th>
+                                    <th style="width: 10%;">Unit <span class="text-danger">*</span></th>
+                                    <th style="width: 14%;">Unit Price (PKR)</th>
+                                    <th style="width: 4%;" class="text-center"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="itemsBody">
+                                <!-- Populated by PO or default row -->
+                                {% if po_items %}
+                                    {% for it in po_items %}
+                                    {% set rem_qty = (it.quantity - (it.received_quantity or 0)) %}
+                                    <tr class="item-row">
+                                        <td>
+                                            <input type="text" name="item_description[]" class="form-control form-control-sm mb-1 item-desc" 
+                                                   value="{{ it.item_description }}" required>
+                                            <input type="hidden" name="po_item_id[]" value="{{ it.id }}">
+                                            <select name="material_id[]" class="form-select form-select-sm material-select">
+                                                <option value="0">-- No Catalog Link --</option>
+                                                {% for m in materials %}
+                                                <option value="{{ m.id }}" {% if it.material_id == m.id %}selected{% endif %}>
+                                                    {{ m.name }} ({{ m.item_code }})
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                            <small class="text-muted d-block mt-1">Ordered: {{ it.quantity }} {{ it.unit }} | Already Recv: {{ it.received_quantity or 0 }}</small>
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" min="0.01" name="received_quantity[]" 
+                                                   class="form-control form-control-sm text-end qty-rec" 
+                                                   value="{{ rem_qty if rem_qty > 0 else it.quantity }}" required>
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" min="0" name="accepted_quantity[]" 
+                                                   class="form-control form-control-sm text-end qty-acc" 
+                                                   value="{{ rem_qty if rem_qty > 0 else it.quantity }}" required>
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" min="0" name="rejected_quantity[]" 
+                                                   class="form-control form-control-sm text-end qty-rej" value="0.00">
+                                        </td>
+                                        <td>
+                                            <input type="text" name="unit[]" class="form-control form-control-sm item-unit" 
+                                                   value="{{ it.unit }}" required>
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" min="0" name="unit_price[]" 
+                                                   class="form-control form-control-sm text-end item-price" 
+                                                   value="{{ it.unit_price }}">
+                                            <input type="hidden" name="remarks[]" value="">
+                                        </td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn p-1" title="Remove Item">
+                                                <i class="fa-solid fa-xmark"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr class="item-row">
+                                        <td>
+                                            <input type="text" name="item_description[]" class="form-control form-control-sm mb-1 item-desc" 
+                                                   placeholder="e.g. Portland Cement Grade 53" required>
+                                            <input type="hidden" name="po_item_id[]" value="0">
+                                            <select name="material_id[]" class="form-select form-select-sm material-select">
+                                                <option value="0">-- Select Catalog Material (Optional) --</option>
+                                                {% for m in materials %}
+                                                <option value="{{ m.id }}" data-unit="{{ m.unit }}" data-price="{{ m.unit_price }}">
+                                                    {{ m.name }} ({{ m.item_code }})
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" min="0.01" name="received_quantity[]" 
+                                                   class="form-control form-control-sm text-end qty-rec" placeholder="0.00" required>
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" min="0" name="accepted_quantity[]" 
+                                                   class="form-control form-control-sm text-end qty-acc" placeholder="0.00" required>
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" min="0" name="rejected_quantity[]" 
+                                                   class="form-control form-control-sm text-end qty-rej" value="0.00">
+                                        </td>
+                                        <td>
+                                            <input type="text" name="unit[]" class="form-control form-control-sm item-unit" placeholder="Bag / Ton" required>
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" min="0" name="unit_price[]" 
+                                                   class="form-control form-control-sm text-end item-price" value="0.00">
+                                            <input type="hidden" name="remarks[]" value="">
+                                        </td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn p-1" title="Remove Item">
+                                                <i class="fa-solid fa-xmark"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Summary & Actions -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm sticky-top" style="top: 80px;">
+                <div class="card-header bg-white">
+                    <h6 class="mb-0 fw-bold"><i class="fa-solid fa-calculator me-2 text-primary"></i> Intake Valuation Summary</h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Total Items Count:</span>
+                        <span class="fw-bold" id="summaryItemCount">0</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Total Received Quantity:</span>
+                        <span class="fw-bold" id="summaryRecQty">0.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Total Accepted Quantity:</span>
+                        <span class="fw-bold text-success" id="summaryAccQty">0.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-3">
+                        <span class="text-muted">Total Rejected Quantity:</span>
+                        <span class="fw-bold text-danger" id="summaryRejQty">0.00</span>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <div>
+                            <span class="fw-bold text-dark fs-6">Accepted Intake Value</span>
+                            <small class="text-muted d-block">Cost of accepted materials</small>
+                        </div>
+                        <h4 class="mb-0 fw-bold text-primary" id="summaryAcceptedVal">PKR 0.00</h4>
+                    </div>
+
+                    <div class="alert alert-info py-2 small mb-4">
+                        <i class="fa-solid fa-circle-info me-1"></i>
+                        When status is <strong>Verified</strong>, inventory stock is automatically incremented in the Materials table and logged to Material Transactions.
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-success fw-bold py-2">
+                            <i class="fa-solid fa-check-double me-1"></i> Confirm &amp; Save Goods Receipt
+                        </button>
+                        <a href="{{ url_for('goods_receipts.index') }}" class="btn btn-outline-secondary">
+                            <i class="fa-solid fa-xmark me-1"></i> Cancel
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Template for dynamic new row -->
+<template id="rowTemplate">
+    <tr class="item-row">
+        <td>
+            <input type="text" name="item_description[]" class="form-control form-control-sm mb-1 item-desc" 
+                   placeholder="Item name / specification" required>
+            <input type="hidden" name="po_item_id[]" value="0">
+            <select name="material_id[]" class="form-select form-select-sm material-select">
+                <option value="0">-- Select Catalog Material (Optional) --</option>
+                {% for m in materials %}
+                <option value="{{ m.id }}" data-unit="{{ m.unit }}" data-price="{{ m.unit_price }}">
+                    {{ m.name }} ({{ m.item_code }})
+                </option>
+                {% endfor %}
+            </select>
+        </td>
+        <td>
+            <input type="number" step="0.01" min="0.01" name="received_quantity[]" 
+                   class="form-control form-control-sm text-end qty-rec" placeholder="0.00" required>
+        </td>
+        <td>
+            <input type="number" step="0.01" min="0" name="accepted_quantity[]" 
+                   class="form-control form-control-sm text-end qty-acc" placeholder="0.00" required>
+        </td>
+        <td>
+            <input type="number" step="0.01" min="0" name="rejected_quantity[]" 
+                   class="form-control form-control-sm text-end qty-rej" value="0.00">
+        </td>
+        <td>
+            <input type="text" name="unit[]" class="form-control form-control-sm item-unit" placeholder="Unit" required>
+        </td>
+        <td>
+            <input type="number" step="0.01" min="0" name="unit_price[]" 
+                   class="form-control form-control-sm text-end item-price" value="0.00">
+            <input type="hidden" name="remarks[]" value="">
+        </td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn p-1" title="Remove Item">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </td>
+    </tr>
+</template>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const poSelect = document.getElementById('poSelect');
+    const supplierSelect = document.getElementById('supplierSelect');
+    const projectSelect = document.getElementById('projectSelect');
+    const deliveryDateInput = document.getElementById('deliveryDate');
+    const itemsBody = document.getElementById('itemsBody');
+    const addRowBtn = document.getElementById('addRowBtn');
+    const rowTemplate = document.getElementById('rowTemplate');
+
+    if (!deliveryDateInput.value) {
+        deliveryDateInput.value = new Date().toISOString().split('T')[0];
+    }
+
+    // Dynamic PO selection change
+    poSelect.addEventListener('change', function() {
+        const poId = this.value;
+        const selectedOption = this.options[this.selectedIndex];
+
+        if (poId) {
+            const supId = selectedOption.getAttribute('data-supplier');
+            const projId = selectedOption.getAttribute('data-project');
+            if (supId) supplierSelect.value = supId;
+            if (projId) projectSelect.value = projId;
+
+            // Fetch PO items via API
+            fetch('/goods-receipts/api/po/' + poId + '/items')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.items && data.items.length > 0) {
+                        itemsBody.innerHTML = '';
+                        data.items.forEach(it => {
+                            const rem = it.remaining_qty > 0 ? it.remaining_qty : it.ordered_qty;
+                            const row = document.createElement('tr');
+                            row.className = 'item-row';
+                            row.innerHTML = `
+                                <td>
+                                    <input type="text" name="item_description[]" class="form-control form-control-sm mb-1 item-desc" 
+                                           value="${escapeHtml(it.item_description)}" required>
+                                    <input type="hidden" name="po_item_id[]" value="${it.po_item_id}">
+                                    <select name="material_id[]" class="form-select form-select-sm material-select">
+                                        <option value="0">-- No Catalog Link --</option>
+                                        ${generateMaterialOptions(it.material_id)}
+                                    </select>
+                                    <small class="text-muted d-block mt-1">Ordered: ${it.ordered_qty} ${escapeHtml(it.unit)} | Prev Recv: ${it.received_qty}</small>
+                                </td>
+                                <td>
+                                    <input type="number" step="0.01" min="0.01" name="received_quantity[]" 
+                                           class="form-control form-control-sm text-end qty-rec" value="${rem.toFixed(2)}" required>
+                                </td>
+                                <td>
+                                    <input type="number" step="0.01" min="0" name="accepted_quantity[]" 
+                                           class="form-control form-control-sm text-end qty-acc" value="${rem.toFixed(2)}" required>
+                                </td>
+                                <td>
+                                    <input type="number" step="0.01" min="0" name="rejected_quantity[]" 
+                                           class="form-control form-control-sm text-end qty-rej" value="0.00">
+                                </td>
+                                <td>
+                                    <input type="text" name="unit[]" class="form-control form-control-sm item-unit" value="${escapeHtml(it.unit)}" required>
+                                </td>
+                                <td>
+                                    <input type="number" step="0.01" min="0" name="unit_price[]" 
+                                           class="form-control form-control-sm text-end item-price" value="${it.unit_price.toFixed(2)}">
+                                    <input type="hidden" name="remarks[]" value="">
+                                </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn p-1" title="Remove Item">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </td>
+                            `;
+                            itemsBody.appendChild(row);
+                            attachRowEvents(row);
+                        });
+                        recalculateSummary();
+                    }
+                })
+                .catch(err => console.error('Error fetching PO items:', err));
+        }
+    });
+
+    function generateMaterialOptions(selectedMid) {
+        const firstSelect = document.querySelector('.material-select');
+        if (!firstSelect) return '';
+        let opts = '';
+        Array.from(firstSelect.options).forEach(opt => {
+            if (opt.value !== '0') {
+                const sel = (parseInt(opt.value) === selectedMid) ? 'selected' : '';
+                opts += `<option value="${opt.value}" ${sel}>${opt.text}</option>`;
+            }
+        });
+        return opts;
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'};
+        return text.toString().replace(/[&<>"']/g, m => map[m]);
+    }
+
+    // Add Row button
+    addRowBtn.addEventListener('click', function() {
+        const clone = rowTemplate.content.cloneNode(true);
+        const row = clone.querySelector('tr');
+        itemsBody.appendChild(clone);
+        attachRowEvents(row);
+        recalculateSummary();
+    });
+
+    function attachRowEvents(row) {
+        const qtyRec = row.querySelector('.qty-rec');
+        const qtyAcc = row.querySelector('.qty-acc');
+        const qtyRej = row.querySelector('.qty-rej');
+        const priceInput = row.querySelector('.item-price');
+        const matSelect = row.querySelector('.material-select');
+        const removeBtn = row.querySelector('.remove-row-btn');
+
+        // Auto-fill rejected when accepted changes
+        qtyAcc.addEventListener('input', function() {
+            const rec = parseFloat(qtyRec.value) || 0;
+            const acc = parseFloat(qtyAcc.value) || 0;
+            if (rec >= acc) {
+                qtyRej.value = (rec - acc).toFixed(2);
+            }
+            recalculateSummary();
+        });
+
+        qtyRec.addEventListener('input', function() {
+            const rec = parseFloat(qtyRec.value) || 0;
+            if (!qtyAcc.value || parseFloat(qtyAcc.value) === 0) {
+                qtyAcc.value = rec.toFixed(2);
+                qtyRej.value = '0.00';
+            }
+            recalculateSummary();
+        });
+
+        qtyRej.addEventListener('input', recalculateSummary);
+        priceInput.addEventListener('input', recalculateSummary);
+
+        // Material selection changes unit/price if empty
+        if (matSelect) {
+            matSelect.addEventListener('change', function() {
+                const opt = this.options[this.selectedIndex];
+                const unitInput = row.querySelector('.item-unit');
+                const descInput = row.querySelector('.item-desc');
+                if (opt.value !== '0') {
+                    if (!descInput.value) descInput.value = opt.text.split('(')[0].trim();
+                    const u = opt.getAttribute('data-unit');
+                    const p = opt.getAttribute('data-price');
+                    if (u && !unitInput.value) unitInput.value = u;
+                    if (p && (!priceInput.value || parseFloat(priceInput.value) === 0)) priceInput.value = parseFloat(p).toFixed(2);
+                }
+                recalculateSummary();
+            });
+        }
+
+        if (removeBtn) {
+            removeBtn.addEventListener('click', function() {
+                if (itemsBody.querySelectorAll('tr').length > 1) {
+                    row.remove();
+                    recalculateSummary();
+                } else {
+                    alert('At least one line item is required.');
+                }
+            });
+        }
+    }
+
+    // Attach events to initial rows
+    document.querySelectorAll('.item-row').forEach(attachRowEvents);
+
+    function recalculateSummary() {
+        let itemCount = 0;
+        let totalRec = 0;
+        let totalAcc = 0;
+        let totalRej = 0;
+        let totalVal = 0;
+
+        document.querySelectorAll('.item-row').forEach(row => {
+            const rec = parseFloat(row.querySelector('.qty-rec')?.value) || 0;
+            const acc = parseFloat(row.querySelector('.qty-acc')?.value) || 0;
+            const rej = parseFloat(row.querySelector('.qty-rej')?.value) || 0;
+            const price = parseFloat(row.querySelector('.item-price')?.value) || 0;
+
+            if (row.querySelector('.item-desc')?.value.trim()) {
+                itemCount++;
+                totalRec += rec;
+                totalAcc += acc;
+                totalRej += rej;
+                totalVal += (acc * price);
+            }
+        });
+
+        document.getElementById('summaryItemCount').textContent = itemCount;
+        document.getElementById('summaryRecQty').textContent = totalRec.toFixed(2);
+        document.getElementById('summaryAccQty').textContent = totalAcc.toFixed(2);
+        document.getElementById('summaryRejQty').textContent = totalRej.toFixed(2);
+        document.getElementById('summaryAcceptedVal').textContent = 'PKR ' + totalVal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+
+    recalculateSummary();
+});
+</script>
+{% endblock %}

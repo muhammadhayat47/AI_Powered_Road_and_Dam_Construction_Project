@@ -1,0 +1,165 @@
+{
+    "metadata": {
+        "author": "Zimran Ahmad (FYP BS Computer Science)",
+        "training_samples": 960,
+        "test_samples": 240,
+        "dataset_source": "Synthetic Civil Engineering Benchmark Dataset (Roads & Dams)",
+        "algorithm": "Random Forest Classifier (scikit-learn)",
+        "classes": [
+            "Low",
+            "Medium",
+            "High"
+        ],
+        "features": [
+            "project_type_road",
+            "budget_utilization",
+            "elapsed_ratio",
+            "planned_progress",
+            "actual_progress",
+            "progress_variance",
+            "cost_performance_index",
+            "schedule_performance_index",
+            "burn_rate_ratio",
+            "overdue_task_count",
+            "overdue_task_ratio"
+        ]
+    },
+    "budget_risk_model": {
+        "accuracy": 0.9958,
+        "precision_weighted": 0.9959,
+        "recall_weighted": 0.9958,
+        "f1_score_weighted": 0.9958,
+        "confusion_matrix": [
+            [
+                97,
+                0,
+                0
+            ],
+            [
+                1,
+                60,
+                0
+            ],
+            [
+                0,
+                0,
+                82
+            ]
+        ],
+        "classification_report": {
+            "Low": {
+                "precision": 0.9897959183673469,
+                "recall": 1.0,
+                "f1-score": 0.9948717948717949,
+                "support": 97.0
+            },
+            "Medium": {
+                "precision": 1.0,
+                "recall": 0.9836065573770492,
+                "f1-score": 0.9917355371900827,
+                "support": 61.0
+            },
+            "High": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1-score": 1.0,
+                "support": 82.0
+            },
+            "accuracy": 0.9958333333333333,
+            "macro avg": {
+                "precision": 0.9965986394557823,
+                "recall": 0.9945355191256832,
+                "f1-score": 0.9955357773539593,
+                "support": 240.0
+            },
+            "weighted avg": {
+                "precision": 0.995875850340136,
+                "recall": 0.9958333333333333,
+                "f1-score": 0.9958267994631631,
+                "support": 240.0
+            }
+        },
+        "feature_importances": {
+            "project_type_road": 0.0004,
+            "budget_utilization": 0.0147,
+            "elapsed_ratio": 0.0203,
+            "planned_progress": 0.0121,
+            "actual_progress": 0.0161,
+            "progress_variance": 0.0935,
+            "cost_performance_index": 0.3163,
+            "schedule_performance_index": 0.0765,
+            "burn_rate_ratio": 0.303,
+            "overdue_task_count": 0.0157,
+            "overdue_task_ratio": 0.1313
+        }
+    },
+    "schedule_risk_model": {
+        "accuracy": 0.9958,
+        "precision_weighted": 0.9959,
+        "recall_weighted": 0.9958,
+        "f1_score_weighted": 0.9958,
+        "confusion_matrix": [
+            [
+                59,
+                1,
+                0
+            ],
+            [
+                0,
+                97,
+                0
+            ],
+            [
+                0,
+                0,
+                83
+            ]
+        ],
+        "classification_report": {
+            "Low": {
+                "precision": 1.0,
+                "recall": 0.9833333333333333,
+                "f1-score": 0.9915966386554622,
+                "support": 60.0
+            },
+            "Medium": {
+                "precision": 0.9897959183673469,
+                "recall": 1.0,
+                "f1-score": 0.9948717948717949,
+                "support": 97.0
+            },
+            "High": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1-score": 1.0,
+                "support": 83.0
+            },
+            "accuracy": 0.9958333333333333,
+            "macro avg": {
+                "precision": 0.9965986394557823,
+                "recall": 0.9944444444444445,
+                "f1-score": 0.995489477842419,
+                "support": 240.0
+            },
+            "weighted avg": {
+                "precision": 0.995875850340136,
+                "recall": 0.9958333333333333,
+                "f1-score": 0.995826510091216,
+                "support": 240.0
+            }
+        },
+        "feature_importances": {
+            "project_type_road": 0.0012,
+            "budget_utilization": 0.0155,
+            "elapsed_ratio": 0.0093,
+            "planned_progress": 0.0076,
+            "actual_progress": 0.0168,
+            "progress_variance": 0.1432,
+            "cost_performance_index": 0.1278,
+            "schedule_performance_index": 0.2256,
+            "burn_rate_ratio": 0.0264,
+            "overdue_task_count": 0.2467,
+            "overdue_task_ratio": 0.18
+        }
+    }
+}

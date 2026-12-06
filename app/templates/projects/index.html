@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% block title %}Construction Projects{% endblock %}
+{% block page_title %}Road & Dam Construction Projects{% endblock %}
+{% block page_subtitle %}Manage civil infrastructure records, approved budgets, and delivery status{% endblock %}
+
+{% block content %}
+<!-- Top Actions & Filter Bar -->
+<div class="card mb-4 bg-white shadow-sm border-0">
+    <div class="card-body py-3">
+        <form method="GET" action="{{ url_for('projects.index') }}" class="row g-2 align-items-center">
+            <div class="col-lg-3 col-md-4">
+                <input type="text" name="search" class="form-control form-control-sm" placeholder="Search project name, code, location..." value="{{ search }}">
+            </div>
+            <div class="col-lg-2 col-md-3">
+                <select name="type" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="All" {% if selected_type == 'All' %}selected{% endif %}>All Infrastructure Types</option>
+                    <option value="Road" {% if selected_type == 'Road' %}selected{% endif %}>Road Projects Only</option>
+                    <option value="Dam" {% if selected_type == 'Dam' %}selected{% endif %}>Dam Projects Only</option>
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-3">
+                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="All" {% if selected_status == 'All' %}selected{% endif %}>All Project Statuses</option>
+                    <option value="Active" {% if selected_status == 'Active' %}selected{% endif %}>Active / In Progress</option>
+                    <option value="Planning" {% if selected_status == 'Planning' %}selected{% endif %}>Planning Phase</option>
+                    <option value="Delayed" {% if selected_status == 'Delayed' %}selected{% endif %}>Delayed</option>
+                    <option value="Completed" {% if selected_status == 'Completed' %}selected{% endif %}>Completed</option>
+                    <option value="On Hold" {% if selected_status == 'On Hold' %}selected{% endif %}>On Hold</option>
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-2">
+                <button type="submit" class="btn btn-sm btn-secondary w-100"><i class="fa-solid fa-magnifying-glass me-1"></i> Search</button>
+            </div>
+            <div class="col-lg-3 col-md-12 text-lg-end text-start">
+                {% if current_user_role in ['Admin', 'Project Manager'] %}
+                <a href="{{ url_for('projects.create') }}" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-plus me-1"></i> Register New Project
+                </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Projects Table -->
+<div class="card">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-bold"><i class="fa-solid fa-list-check me-2 text-primary"></i> Registered Projects ({{ projects|length }})</h6>
+        <a href="{{ url_for('reports.export_csv', data_type='projects') }}" class="btn btn-sm btn-outline-success">
+            <i class="fa-solid fa-file-csv me-1"></i> Export to Excel / CSV
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Project Code &amp; Name</th>
+                    <th>Type &amp; Specs</th>
+                    <th>Approved Budget</th>
+                    <th>Recorded Spent</th>
+                    <th>Budget Utilization</th>
+                    <th>Progress</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if projects %}
+                    {% for p in projects %}
+                    <tr>
+                        <td>
+                            <div class="fw-bold text-dark">
+                                <a href="{{ url_for('projects.detail', project_id=p.id) }}" class="text-decoration-none text-dark hover-primary" style="color: #000000 !important;">
+                                    {{ p.name }}
+                                </a>
+                            </div>
+                            <small class="text-dark fw-semibold" style="color: #1e293b !important;"><i class="fa-solid fa-location-dot me-1 text-danger"></i> {{ p.location }} &bull; Code: <code class="fw-bold text-primary">{{ p.code }}</code></small>
+                            {% if p.overdue_count > 0 %}
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1" style="font-size: 0.68rem;">
+                                {{ p.overdue_count }} Overdue Task{{ 's' if p.overdue_count > 1 else '' }}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if p.type == 'Road' %}
+                                <span class="badge badge-road"><i class="fa-solid fa-road me-1"></i> Road</span>
+                                {% if p.road_length_km %}<small class="d-block text-dark fw-bold mt-1" style="color: #000000 !important;">{{ p.road_length_km }} km length</small>{% endif %}
+                            {% else %}
+                                <span class="badge badge-dam"><i class="fa-solid fa-water me-1"></i> Dam</span>
+                                {% if p.dam_capacity_mcm %}<small class="d-block text-dark fw-bold mt-1" style="color: #000000 !important;">{{ p.dam_capacity_mcm }} MCM ({{ p.dam_type or 'Gravity' }})</small>{% endif %}
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="fw-bold text-dark" style="color: #000000 !important;">{{ p.approved_budget|currency }}</span>
+                        </td>
+                        <td>
+                            <span class="fw-bold text-dark" style="color: #000000 !important;">{{ p.total_spent|currency }}</span>
+                        </td>
+                        <td style="min-width: 130px;">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <small class="fw-bold text-dark" style="color: #000000 !important;">{{ p.budget_utilization }}%</small>
+                                <small class="text-dark fw-semibold" style="color: #1e293b !important;">Rem: {{ p.remaining_budget|millions }}</small>
+                            </div>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar {% if p.budget_utilization > 100 %}bg-danger{% elif p.budget_utilization > 80 %}bg-warning{% else %}bg-primary{% endif %}" style="width: {{ p.budget_utilization if p.budget_utilization <= 100 else 100 }}%;"></div>
+                            </div>
+                        </td>
+                        <td style="min-width: 100px;">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <small class="fw-bold text-dark" style="color: #000000 !important;">{{ p.overall_progress }}%</small>
+                            </div>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-success" style="width: {{ p.overall_progress }}%;"></div>
+                            </div>
+                        </td>
+                        <td>
+                            {% if p.status == 'Active' %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+                            {% elif p.status == 'Delayed' %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Delayed</span>
+                            {% elif p.status == 'Planning' %}
+                                <span class="badge bg-info-subtle text-info border border-info-subtle">Planning</span>
+                            {% elif p.status == 'Completed' %}
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Completed</span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">{{ p.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('projects.detail', project_id=p.id) }}" class="btn btn-light border" title="Project Overview Hub">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                                <a href="{{ url_for('risk.assess', project_id=p.id) }}" class="btn btn-light border text-danger" title="AI Risk Prediction">
+                                    <i class="fa-solid fa-triangle-exclamation"></i>
+                                </a>
+                                {% if current_user_role in ['Admin', 'Project Manager'] %}
+                                <a href="{{ url_for('projects.edit', project_id=p.id) }}" class="btn btn-light border" title="Edit Project">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-5">
+                            <i class="fa-solid fa-folder-open fs-3 d-block mb-2"></i>
+                            No construction projects matched your criteria.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

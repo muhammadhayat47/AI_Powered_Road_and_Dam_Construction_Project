@@ -1,0 +1,325 @@
+{% extends 'base.html' %}
+{% block title %}AI Construction Prediction{% endblock %}
+{% block page_title %}AI Construction Prediction{% endblock %}
+{% block page_subtitle %}Parametric Engineering Forecast Engine{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-0"><i class="fa-solid fa-brain text-warning me-2"></i>AI Construction Forecast</h4>
+        <p class="text-muted mb-0 mt-1" style="font-size:0.85rem;">
+            Fill in project details below to generate a parametric duration, budget, milestone, and risk forecast.
+        </p>
+    </div>
+    <a href="{{ url_for('ai_prediction.history') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-clock-rotate-left me-1"></i> Prediction History
+    </a>
+</div>
+
+<!-- Disclaimer Banner -->
+<div class="alert alert-info border-start border-4 border-info mb-4" role="alert">
+    <i class="fa-solid fa-circle-info me-2"></i>
+    <strong>Engineering Disclaimer:</strong> All predictions are parametric estimates based on industry benchmarks.
+    They do <strong>not</strong> constitute a certified engineering assessment, structural certification, or EPC bid.
+    Always validate with qualified professionals before procurement or mobilisation.
+</div>
+
+<form action="{{ url_for('ai_prediction.predict') }}" method="POST" enctype="multipart/form-data" id="predictionForm" novalidate>
+
+<!-- ── Row 1: Core Info ─────────────────────────────────────────────────── -->
+<div class="card mb-4">
+    <div class="card-header bg-white fw-semibold">
+        <i class="fa-solid fa-folder-open text-primary me-2"></i> 1 — Project Information
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-5">
+                <label class="form-label fw-semibold">Project Name <span class="text-danger">*</span></label>
+                <input type="text" name="project_name" class="form-control" placeholder="e.g. Karakoram Highway Extension Phase 2" required maxlength="150">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Project Type <span class="text-danger">*</span></label>
+                <select name="project_type" id="projectTypeSelect" class="form-select" required>
+                    <option value="">— Select Type —</option>
+                    <option value="Road">Road / Highway</option>
+                    <option value="Dam">Dam / Reservoir</option>
+                    <option value="Bridge">Bridge / Overpass</option>
+                    <option value="General">Other Infrastructure</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Link to Existing Project (optional)</label>
+                <select name="project_id" class="form-select">
+                    <option value="">— None —</option>
+                    {% for p in projects %}
+                    <option value="{{ p.id }}">{{ p.name }} ({{ p.type }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Row 2: Type-Specific Dimensions (shown/hidden by JS) ─────────────── -->
+<div class="card mb-4" id="dimCard" style="display:none;">
+    <div class="card-header bg-white fw-semibold">
+        <i class="fa-solid fa-ruler-combined text-warning me-2"></i> 2 — Project Dimensions
+        <span class="text-muted ms-2" style="font-size:0.82rem;" id="dimCardSubtitle"></span>
+    </div>
+    <div class="card-body">
+        <!-- Road Fields -->
+        <div id="roadFields" style="display:none;">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Road Length (km)</label>
+                    <input type="number" name="road_length_km" class="form-control" placeholder="e.g. 45" min="0.1" step="0.1">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Number of Lanes</label>
+                    <select name="road_lanes" class="form-select">
+                        <option value="2">2 Lanes</option>
+                        <option value="4">4 Lanes (Dual carriageway)</option>
+                        <option value="6">6 Lanes</option>
+                        <option value="1">1 Lane (Single)</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Surface Type</label>
+                    <select name="road_surface_type" class="form-select">
+                        <option value="Asphalt">Asphalt / Bituminous</option>
+                        <option value="Concrete">Rigid Concrete</option>
+                        <option value="Gravel">Gravel / Unpaved</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <!-- Dam Fields -->
+        <div id="damFields" style="display:none;">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Dam Height (m)</label>
+                    <input type="number" name="dam_height_m" class="form-control" placeholder="e.g. 45" min="1" step="0.5">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Reservoir Capacity (MCM)</label>
+                    <input type="number" name="dam_capacity_mcm" class="form-control" placeholder="e.g. 12" min="0.1" step="0.1">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Dam Type</label>
+                    <select name="dam_type" class="form-select">
+                        <option value="Earth Fill">Earth Fill</option>
+                        <option value="Rock Fill">Rock Fill</option>
+                        <option value="Concrete Gravity">Concrete Gravity</option>
+                        <option value="Arch">Arch Dam</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <!-- Bridge Fields -->
+        <div id="bridgeFields" style="display:none;">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Total Bridge Length (m)</label>
+                    <input type="number" name="bridge_length_m" class="form-control" placeholder="e.g. 200" min="5" step="1">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Number of Spans</label>
+                    <input type="number" name="bridge_spans" class="form-control" placeholder="e.g. 5" min="1" step="1">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Deck Width (m)</label>
+                    <input type="number" name="bridge_deck_width_m" class="form-control" placeholder="e.g. 10" min="3" step="0.5">
+                </div>
+            </div>
+        </div>
+        <!-- General Fallback -->
+        <div id="generalFields">
+            <p class="text-muted mb-0"><i class="fa-solid fa-info-circle me-1"></i>
+            Parametric estimates will use general infrastructure benchmarks. Provide budget and workforce details below for improved accuracy.</p>
+        </div>
+    </div>
+</div>
+
+<!-- ── Row 3: Timeline & Progress ────────────────────────────────────────── -->
+<div class="card mb-4">
+    <div class="card-header bg-white fw-semibold">
+        <i class="fa-solid fa-calendar-days text-success me-2"></i> 3 — Timeline &amp; Current Status
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Planned Start Date</label>
+                <input type="date" name="planned_start_date" class="form-control">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Target Completion Date</label>
+                <input type="date" name="target_completion_date" class="form-control">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Current Progress (%)</label>
+                <input type="number" name="current_progress" class="form-control" value="0" min="0" max="100" step="0.1" placeholder="0–100">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Row 4: Resources & Budget ─────────────────────────────────────────── -->
+<div class="card mb-4">
+    <div class="card-header bg-white fw-semibold">
+        <i class="fa-solid fa-users-gear text-info me-2"></i> 4 — Resources &amp; Budget
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Total Workforce (workers)</label>
+                <input type="number" name="worker_count" class="form-control" value="0" min="0" placeholder="e.g. 150">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Equipment Units Deployed</label>
+                <input type="number" name="equipment_count" class="form-control" value="0" min="0" placeholder="e.g. 12">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Currency</label>
+                <select name="currency" class="form-select">
+                    <option value="PKR" selected>PKR</option>
+                    <option value="USD">USD</option>
+                    <option value="AED">AED</option>
+                    <option value="EUR">EUR</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Estimated / Approved Budget</label>
+                <input type="number" name="estimated_budget" class="form-control" value="0" min="0" step="1" placeholder="0 = use parametric estimate">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Row 5: Site Conditions & Materials Summary ─────────────────────────── -->
+<div class="card mb-4">
+    <div class="card-header bg-white fw-semibold">
+        <i class="fa-solid fa-mountain-sun text-warning me-2"></i> 5 — Site Conditions &amp; Context
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Site Conditions</label>
+                <textarea name="site_conditions" class="form-control" rows="3"
+                    placeholder="e.g. Remote high-altitude terrain, seasonal flooding in July-August, limited road access..."></textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Known Obstacles or Constraints</label>
+                <textarea name="obstacles" class="form-control" rows="3"
+                    placeholder="e.g. Rocky subsurface, utility relocation required, river crossing, government land acquisition delays..."></textarea>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Materials / BOQ Summary (optional)</label>
+                <textarea name="materials_summary" class="form-control" rows="2"
+                    placeholder="e.g. 5,000 tonnes cement, 800 tonnes rebar, 20,000 tonnes aggregate already procured..."></textarea>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Row 6: Site Photo Upload ──────────────────────────────────────────── -->
+<div class="card mb-4">
+    <div class="card-header bg-white fw-semibold">
+        <i class="fa-solid fa-camera text-secondary me-2"></i> 6 — Site Photo (optional)
+        <span class="badge bg-secondary ms-2" style="font-size:0.72rem;">PIL analysis · Gemini Vision if API key set</span>
+    </div>
+    <div class="card-body">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-6">
+                <label class="form-label">Upload Site Photograph</label>
+                <input type="file" name="site_image" class="form-control" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp" id="siteImageInput">
+                <div class="form-text text-muted">
+                    Allowed: PNG, JPG, JPEG, WEBP, GIF, BMP. Max 16 MB.
+                    Analysis uses local Pillow inspection (format, dimensions, colour stats).
+                    AI image description requires <code>GEMINI_API_KEY</code> to be configured.
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div id="imagePreviewContainer" class="text-center" style="display:none;">
+                    <img id="imagePreview" src="" alt="Site preview" class="img-thumbnail"
+                         style="max-height:180px;max-width:100%;object-fit:contain;">
+                    <div class="mt-1"><small class="text-muted" id="imagePreviewLabel"></small></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Submit ─────────────────────────────────────────────────────────────── -->
+<div class="d-flex gap-3 mb-5">
+    <button type="submit" class="btn btn-warning fw-bold px-5" id="submitBtn">
+        <i class="fa-solid fa-brain me-2"></i> Generate AI Prediction Report
+    </button>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline-secondary px-4">
+        <i class="fa-solid fa-xmark me-1"></i> Cancel
+    </a>
+</div>
+
+</form>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    const typeSelect = document.getElementById('projectTypeSelect');
+    const dimCard = document.getElementById('dimCard');
+    const roadFields = document.getElementById('roadFields');
+    const damFields = document.getElementById('damFields');
+    const bridgeFields = document.getElementById('bridgeFields');
+    const generalFields = document.getElementById('generalFields');
+    const dimSubtitle = document.getElementById('dimCardSubtitle');
+
+    const subtitles = {
+        Road: '— Road / Highway parameters',
+        Dam: '— Dam / Reservoir parameters',
+        Bridge: '— Bridge / Overpass parameters',
+        General: '— General project parameters'
+    };
+
+    function updateDimFields() {
+        const val = typeSelect.value;
+        dimCard.style.display = val ? '' : 'none';
+        roadFields.style.display    = (val === 'Road')    ? '' : 'none';
+        damFields.style.display     = (val === 'Dam')     ? '' : 'none';
+        bridgeFields.style.display  = (val === 'Bridge')  ? '' : 'none';
+        generalFields.style.display = (val === 'General') ? '' : 'none';
+        dimSubtitle.textContent = subtitles[val] || '';
+    }
+
+    typeSelect.addEventListener('change', updateDimFields);
+    updateDimFields();
+
+    // Image preview
+    const imageInput = document.getElementById('siteImageInput');
+    const previewContainer = document.getElementById('imagePreviewContainer');
+    const previewImg = document.getElementById('imagePreview');
+    const previewLabel = document.getElementById('imagePreviewLabel');
+
+    imageInput.addEventListener('change', function () {
+        const file = this.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                previewImg.src = e.target.result;
+                previewLabel.textContent = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+                previewContainer.style.display = '';
+            };
+            reader.readAsDataURL(file);
+        } else {
+            previewContainer.style.display = 'none';
+        }
+    });
+
+    // Submit UX feedback
+    document.getElementById('predictionForm').addEventListener('submit', function () {
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generating Report...';
+    });
+})();
+</script>
+{% endblock %}

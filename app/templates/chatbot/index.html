@@ -1,0 +1,239 @@
+{% extends 'base.html' %}
+{% block title %}Construction Assistant AI{% endblock %}
+{% block page_title %}Construction Assistant AI{% endblock %}
+{% block page_subtitle %}Natural language decision support agent backed by controlled, secure MySQL query procedures{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Left Column: Suggested Prompt Panels -->
+    <div class="col-lg-4">
+        <!-- Security & Safe AI Notice -->
+        <div class="card mb-3 border-success-subtle bg-success bg-opacity-10">
+            <div class="card-body p-3">
+                <h6 class="fw-bold text-success mb-1"><i class="fa-solid fa-shield-halved me-1"></i> Secure Controlled Architecture</h6>
+                <small class="text-secondary d-block" style="font-size: 0.75rem;">
+                    This assistant does NOT execute unrestricted AI-generated SQL or arbitrary external queries. It maps user intents to verified, parameterized database retrieval functions.
+                </small>
+            </div>
+        </div>
+
+        <!-- Sample Questions Card -->
+        <div class="card">
+            <div class="card-header bg-white">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-lightbulb text-warning me-2"></i> Supported Query Topics (Click to Ask)</h6>
+            </div>
+            <div class="card-body p-3">
+                <div class="mb-3">
+                    <small class="fw-bold text-secondary text-uppercase d-block mb-1" style="font-size: 0.72rem;">Financial & Budget Questions:</small>
+                    <div class="d-grid gap-1">
+                        <button type="button" class="btn btn-sm btn-light border text-start prompt-chip" data-text="What is the remaining budget across all projects?">
+                            • Remaining portfolio budget?
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light border text-start prompt-chip" data-text="What is the budget for Karakoram Highway?">
+                            • Budget for Karakoram Highway?
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light border text-start prompt-chip" data-text="How much have we spent on Mohmand Dam?">
+                            • Expenditure on Mohmand Dam?
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <small class="fw-bold text-secondary text-uppercase d-block mb-1" style="font-size: 0.72rem;">Schedule & Delays:</small>
+                    <div class="d-grid gap-1">
+                        <button type="button" class="btn btn-sm btn-light border text-start prompt-chip" data-text="Which tasks are overdue?">
+                            • Which tasks are overdue?
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light border text-start prompt-chip" data-text="Which tasks are late for Indus Highway?">
+                            • Delayed tasks for Indus Highway?
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <small class="fw-bold text-secondary text-uppercase d-block mb-1" style="font-size: 0.72rem;">Material Inventory:</small>
+                    <div class="d-grid gap-1">
+                        <button type="button" class="btn btn-sm btn-light border text-start prompt-chip" data-text="Which materials are below minimum stock?">
+                            • Low-stock materials?
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light border text-start prompt-chip" data-text="How much cement do we have left?">
+                            • Cement stock remaining?
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light border text-start prompt-chip" data-text="How much bitumen is available?">
+                            • Bitumen quantity on site?
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <small class="fw-bold text-secondary text-uppercase d-block mb-1" style="font-size: 0.72rem;">Risk & Progress:</small>
+                    <div class="d-grid gap-1">
+                        <button type="button" class="btn btn-sm btn-light border text-start prompt-chip" data-text="What is the risk level for Indus Highway?">
+                            • Risk level for Indus Highway?
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light border text-start prompt-chip" data-text="What is the progress of Kurram Tangi Dam?">
+                            • Progress of Kurram Tangi Dam?
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Interactive Chat Interface -->
+    <div class="col-lg-8">
+        <div class="card h-100 shadow-sm border-0 d-flex flex-column" style="min-height: 600px;">
+            <!-- Chat Header -->
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center">
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-2 me-2 text-primary">
+                        <i class="fa-solid fa-robot fs-5"></i>
+                    </div>
+                    <div>
+                        <h6 class="mb-0 fw-bold">Construction Project AI Assistant</h6>
+                        <small class="text-success"><i class="fa-solid fa-circle fa-2xs me-1"></i> Connected to MySQL Project Database</small>
+                    </div>
+                </div>
+
+                <!-- Context Selector -->
+                <div style="width: 220px;">
+                    <select id="chatProjectContext" class="form-select form-select-sm">
+                        <option value="">Global Context (All)</option>
+                        {% for p in projects %}
+                        <option value="{{ p.id }}">{{ p.code }}: {{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <!-- Messages Window -->
+            <div class="card-body p-3 flex-grow-1 overflow-auto bg-light" id="pageChatMessages" style="max-height: 480px; min-height: 420px;">
+                <div class="chat-bubble bot">
+                    👷‍♂️ <strong>Welcome!</strong> I am your Construction Assistant. I can check verified figures on <strong>road and dam project budgets, overdue schedule milestones, inventory stock levels, and AI risk estimates</strong>. How can I assist you today?
+                </div>
+            </div>
+
+            <!-- Dynamic Follow-Up Chips -->
+            <div class="px-3 py-2 bg-white border-top border-light" id="pageChatChips">
+                <button type="button" class="chip-btn chip-ask" data-msg="What is the remaining budget?">Remaining Budget?</button>
+                <button type="button" class="chip-btn chip-ask" data-msg="Which tasks are overdue?">Overdue Tasks?</button>
+                <button type="button" class="chip-btn chip-ask" data-msg="Which materials are below minimum stock?">Low-Stock Alerts?</button>
+                <button type="button" class="chip-btn chip-ask" data-msg="What is the risk level for Indus Highway?">Indus Highway Risk?</button>
+            </div>
+
+            <!-- Input Bar -->
+            <div class="card-footer bg-white p-3 border-top">
+                <form id="pageChatForm" class="d-flex gap-2">
+                    <input type="text" id="pageChatInput" class="form-control" placeholder="Ask a question about project budgets, overdue tasks, or materials..." autocomplete="off" required>
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                        <i class="fa-solid fa-paper-plane me-1"></i> Send
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const chatForm = document.getElementById('pageChatForm');
+    const chatInput = document.getElementById('pageChatInput');
+    const messagesBox = document.getElementById('pageChatMessages');
+    const chipsContainer = document.getElementById('pageChatChips');
+    const contextSelect = document.getElementById('chatProjectContext');
+
+    function sendPageMessage(text) {
+        if (!text || !text.trim()) return;
+
+        appendBubble(text, 'user');
+        chatInput.value = '';
+
+        const typingId = appendBubble("🔍 Querying construction database...", 'bot');
+
+        const projectId = contextSelect ? contextSelect.value : null;
+
+        fetch('/chatbot/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: text, project_id: projectId })
+        })
+        .then(res => res.json())
+        .then(data => {
+            const typingElem = document.getElementById(typingId);
+            if (typingElem) typingElem.remove();
+
+            appendBubble(data.reply, 'bot');
+            renderChips(data.chips || []);
+        })
+        .catch(err => {
+            const typingElem = document.getElementById(typingId);
+            if (typingElem) typingElem.remove();
+            appendBubble("⚠️ An error occurred while retrieving project information. Please try again.", 'bot');
+        });
+    }
+
+    if (chatForm) {
+        chatForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            sendPageMessage(chatInput.value);
+        });
+    }
+
+    function appendBubble(content, sender) {
+        const bubble = document.createElement('div');
+        bubble.className = `chat-bubble ${sender}`;
+        const bubbleId = 'page-msg-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+        bubble.id = bubbleId;
+
+        let formatted = escapeHtml(content)
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.*?)\*/g, '<em>$1</em>')
+            .replace(/`(.*?)`/g, '<code class="bg-light px-1 rounded">$1</code>')
+            .replace(/\n/g, '<br>');
+
+        bubble.innerHTML = formatted;
+        messagesBox.appendChild(bubble);
+        messagesBox.scrollTop = messagesBox.scrollHeight;
+        return bubbleId;
+    }
+
+    function renderChips(chips) {
+        chipsContainer.innerHTML = '';
+        chips.forEach(chipText => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'chip-btn';
+            btn.textContent = chipText;
+            btn.addEventListener('click', function () {
+                sendPageMessage(chipText);
+            });
+            chipsContainer.appendChild(btn);
+        });
+    }
+
+    function escapeHtml(str) {
+        return str
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    // Attach click listener for sidebar prompt chips
+    document.querySelectorAll('.prompt-chip').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            sendPageMessage(btn.getAttribute('data-text'));
+        });
+    });
+
+    document.querySelectorAll('.chip-ask').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            sendPageMessage(btn.getAttribute('data-msg'));
+        });
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,394 @@
+{% extends 'base.html' %}
+{% block title %}{{ stats.project.name }} ({{ stats.project.code }}){% endblock %}
+{% block page_title %}{{ stats.project.name }}{% endblock %}
+{% block page_subtitle %}Infrastructure Project Command Center &bull; Code: {{ stats.project.code }}{% endblock %}
+
+{% block content %}
+<!-- Executive Header Bar -->
+<div class="card mb-4 bg-white shadow-sm border-0">
+    <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge {% if stats.project.type == 'Road' %}badge-road{% else %}badge-dam{% endif %} fs-6">
+                        <i class="fa-solid {% if stats.project.type == 'Road' %}fa-road{% else %}fa-water{% endif %} me-1"></i> {{ stats.project.type }} Infrastructure
+                    </span>
+                    <span class="badge {% if stats.project.status == 'Active' %}bg-success-subtle text-success border border-success-subtle{% elif stats.project.status == 'Delayed' %}bg-danger-subtle text-danger border border-danger-subtle{% else %}bg-secondary-subtle text-secondary border border-secondary-subtle{% endif %}">
+                        {{ stats.project.status }}
+                    </span>
+                    <span class="text-muted small"><i class="fa-solid fa-location-dot text-danger me-1"></i> {{ stats.project.location }}</span>
+                </div>
+                <h4 class="fw-bold mb-1 text-dark">{{ stats.project.name }}</h4>
+                <p class="text-muted mb-0 small">{{ stats.project.description or 'No additional engineering scope described.' }}</p>
+                {% if stats.project.type == 'Road' and stats.project.road_length_km %}
+                    <span class="badge bg-light text-dark border mt-2"><i class="fa-solid fa-arrows-left-right me-1 text-warning"></i> Road Alignment: {{ stats.project.road_length_km }} km</span>
+                {% elif stats.project.type == 'Dam' and stats.project.dam_capacity_mcm %}
+                    <span class="badge bg-light text-dark border mt-2"><i class="fa-solid fa-water me-1 text-primary"></i> Reservoir: {{ stats.project.dam_capacity_mcm }} MCM &bull; Type: {{ stats.project.dam_type or 'Gravity' }}</span>
+                {% endif %}
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('risk.assess', project_id=stats.project.id) }}" class="btn btn-outline-danger">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i> AI Risk Prediction
+                </a>
+                <a href="{{ url_for('reports.project_summary', project_id=stats.project.id) }}" class="btn btn-outline-secondary">
+                    <i class="fa-solid fa-print me-1"></i> Print Dossier
+                </a>
+                {% if current_user_role in ['Admin', 'Project Manager'] %}
+                <a href="{{ url_for('projects.edit', project_id=stats.project.id) }}" class="btn btn-primary">
+                    <i class="fa-solid fa-pen-to-square me-1"></i> Edit Project
+                </a>
+                {% endif %}
+                {% if current_user_role == 'Admin' %}
+                <form method="POST" action="{{ url_for('projects.delete', project_id=stats.project.id) }}" class="d-inline" data-confirm="Are you sure you want to permanently delete this project and all associated tasks and expenses?">
+                    <button type="submit" class="btn btn-outline-danger" title="Delete Project"><i class="fa-solid fa-trash"></i></button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4 Top KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card">
+            <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Approved Budget</small>
+            <h5 class="fw-bold mb-1 text-dark">{{ stats.approved_budget|currency }}</h5>
+            <small class="text-muted">Approved by Planning Commission</small>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Recorded Expenditure</small>
+                <span class="badge {% if stats.budget_utilization > 95 %}bg-danger{% elif stats.budget_utilization > 75 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                    {{ stats.budget_utilization }}%
+                </span>
+            </div>
+            <h5 class="fw-bold mb-1 text-dark">{{ stats.total_spent|currency }}</h5>
+            <small class="text-muted">Remaining: <strong>{{ stats.remaining_budget|currency }}</strong></small>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Physical Progress</small>
+                <span class="badge bg-light text-dark border">Planned: {{ stats.avg_planned_progress }}%</span>
+            </div>
+            <h5 class="fw-bold mb-1 text-dark">{{ stats.project.overall_progress }}%</h5>
+            <div class="progress" style="height: 6px;">
+                <div class="progress-bar bg-success" style="width: {{ stats.project.overall_progress }}%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card">
+            <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Schedule Milestones</small>
+            <div class="d-flex align-items-center justify-content-between mb-1">
+                <h5 class="fw-bold mb-0 text-dark">{{ stats.total_tasks }} Tasks</h5>
+                {% if stats.overdue_tasks > 0 %}
+                    <span class="badge bg-danger text-white">{{ stats.overdue_tasks }} Overdue</span>
+                {% else %}
+                    <span class="badge bg-success text-white">All On Time</span>
+                {% endif %}
+            </div>
+            <small class="text-muted">Completed: {{ stats.completed_tasks }} &bull; In Progress: {{ stats.in_progress_tasks }}</small>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs Navigation -->
+<ul class="nav nav-tabs mb-4" id="projectDetailTab" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active fw-bold" id="tasks-tab" data-bs-toggle="tab" data-bs-target="#tasks-tab-pane" type="button">
+            <i class="fa-solid fa-list-check me-2"></i> Tasks & Schedule ({{ tasks|length }})
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-bold" id="expenses-tab" data-bs-toggle="tab" data-bs-target="#expenses-tab-pane" type="button">
+            <i class="fa-solid fa-file-invoice-dollar me-2"></i> Expenses Ledger ({{ expenses|length }})
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-bold" id="materials-tab" data-bs-toggle="tab" data-bs-target="#materials-tab-pane" type="button">
+            <i class="fa-solid fa-boxes-stacked me-2"></i> Material Log ({{ transactions|length }})
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-bold" id="risk-tab" data-bs-toggle="tab" data-bs-target="#risk-tab-pane" type="button">
+            <i class="fa-solid fa-shield-halved me-2 text-danger"></i> AI Risk History ({{ risk_history|length }})
+        </button>
+    </li>
+</ul>
+
+<!-- Tab Panes Content -->
+<div class="tab-content" id="projectDetailTabContent">
+    <!-- TAB 1: Tasks & Schedule -->
+    <div class="tab-pane fade show active" id="tasks-tab-pane" role="tabpanel">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold">Work Breakdown Structure (WBS) Tasks</h6>
+                {% if current_user_role in ['Admin', 'Project Manager', 'Site Supervisor'] %}
+                <a href="{{ url_for('tasks.create', project_id=stats.project.id) }}" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-plus me-1"></i> Add Task
+                </a>
+                {% endif %}
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Task / WBS Phase</th>
+                            <th>Timeline</th>
+                            <th>Priority</th>
+                            <th>Planned %</th>
+                            <th>Actual %</th>
+                            <th>Status</th>
+                            <th class="text-end">Update</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if tasks %}
+                            {% for t in tasks %}
+                            <tr class="{% if t.is_overdue %}table-danger-subtle{% endif %}">
+                                <td>
+                                    <div class="fw-bold text-dark">{{ t.task_name }}</div>
+                                    <small class="text-muted"><i class="fa-solid fa-layer-group me-1"></i> {{ t.wbs_phase }}</small>
+                                    {% if t.is_overdue %}
+                                    <span class="badge bg-danger text-white ms-1" style="font-size: 0.65rem;">OVERDUE</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <small class="d-block text-secondary">{{ t.planned_start_date|date_fmt }} &rarr; {{ t.planned_end_date|date_fmt }}</small>
+                                    <small class="text-muted">Assigned: {{ t.assigned_user_name or 'Unassigned' }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge {% if t.priority == 'Critical' %}bg-danger{% elif t.priority == 'High' %}bg-warning text-dark{% elif t.priority == 'Medium' %}bg-info text-dark{% else %}bg-secondary{% endif %}" style="font-size: 0.72rem;">
+                                        {{ t.priority }}
+                                    </span>
+                                </td>
+                                <td style="width: 100px;">
+                                    <small class="fw-semibold">{{ t.planned_progress }}%</small>
+                                    <div class="progress" style="height: 5px;">
+                                        <div class="progress-bar bg-secondary" style="width: {{ t.planned_progress }}%;"></div>
+                                    </div>
+                                </td>
+                                <td style="width: 120px;">
+                                    <small class="fw-bold text-success">{{ t.actual_progress }}%</small>
+                                    <div class="progress" style="height: 6px;">
+                                        <div class="progress-bar bg-success" style="width: {{ t.actual_progress }}%;"></div>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if t.status == 'Completed' %}
+                                        <span class="badge bg-success">Completed</span>
+                                    {% elif t.status == 'Delayed' or t.is_overdue %}
+                                        <span class="badge bg-danger">Delayed</span>
+                                    {% elif t.status == 'In Progress' %}
+                                        <span class="badge bg-primary">In Progress</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Pending</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <a href="{{ url_for('tasks.edit', task_id=t.id) }}" class="btn btn-sm btn-light border" title="Edit Task Details">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">No tasks registered for this project yet.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: Expenses Ledger -->
+    <div class="tab-pane fade" id="expenses-tab-pane" role="tabpanel">
+        <div class="row g-4 mb-4">
+            <!-- Category Summary Cards -->
+            <div class="col-lg-4">
+                <div class="card h-100">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0 fw-bold">Spending by Category</h6>
+                    </div>
+                    <div class="card-body p-0">
+                        <ul class="list-group list-group-flush">
+                            {% for c in cat_breakdown %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="fw-semibold text-dark small">{{ c.category }}</span>
+                                    <small class="d-block text-muted">({{ c.count }} invoice{{ 's' if c.count > 1 else '' }})</small>
+                                </div>
+                                <span class="badge bg-light text-dark border">{{ c.total_amount|currency }}</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Expenses Ledger Table -->
+            <div class="col-lg-8">
+                <div class="card h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0 fw-bold">Recorded Expenses Ledger</h6>
+                        {% if current_user_role in ['Admin', 'Project Manager', 'Site Supervisor', 'Data Entry Staff'] %}
+                        <a href="{{ url_for('expenses.create', project_id=stats.project.id) }}" class="btn btn-sm btn-primary">
+                            <i class="fa-solid fa-plus me-1"></i> Record Expense
+                        </a>
+                        {% endif %}
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Category</th>
+                                    <th>Description / Invoice</th>
+                                    <th>Amount</th>
+                                    <th>Recorded By</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if expenses %}
+                                    {% for e in expenses %}
+                                    <tr>
+                                        <td><small class="fw-semibold text-secondary">{{ e.expense_date|date_fmt }}</small></td>
+                                        <td><span class="badge bg-light text-dark border">{{ e.category }}</span></td>
+                                        <td>
+                                            <div class="text-truncate" style="max-width: 250px;">{{ e.description or 'Expense' }}</div>
+                                            {% if e.invoice_number %}<small class="text-muted">Inv: <code>{{ e.invoice_number }}</code></small>{% endif %}
+                                        </td>
+                                        <td><span class="fw-bold text-dark">{{ e.amount|currency }}</span></td>
+                                        <td><small class="text-muted">{{ e.recorded_user_name or 'System' }}</small></td>
+                                    </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted py-4">No expenses recorded yet.</td>
+                                    </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: Material Usage Log -->
+    <div class="tab-pane fade" id="materials-tab-pane" role="tabpanel">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold">Site Material Transactions & Dispatches</h6>
+                <a href="{{ url_for('inventory.transaction', project_id=stats.project.id) }}" class="btn btn-sm btn-outline-primary">
+                    <i class="fa-solid fa-dolly me-1"></i> Log Material Movement
+                </a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Material</th>
+                            <th>Transaction Type</th>
+                            <th>Quantity</th>
+                            <th>Notes</th>
+                            <th>Logged By</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if transactions %}
+                            {% for t in transactions %}
+                            <tr>
+                                <td>{{ t.transaction_date|date_fmt }}</td>
+                                <td>
+                                    <strong>{{ t.material_name }}</strong>
+                                    <small class="text-muted d-block">{{ t.item_code }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge {% if t.transaction_type == 'Stock Out' %}bg-warning text-dark{% elif t.transaction_type == 'Stock In' %}bg-success{% else %}bg-secondary{% endif %}">
+                                        {{ t.transaction_type }}
+                                    </span>
+                                </td>
+                                <td><strong>{{ t.quantity|int }} {{ t.unit }}</strong></td>
+                                <td><small class="text-muted">{{ t.notes or 'Standard site dispatch' }}</small></td>
+                                <td><small class="text-muted">{{ t.user_name or 'Site Supervisor' }}</small></td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-4">No material movements logged for this project yet.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: Risk History -->
+    <div class="tab-pane fade" id="risk-tab-pane" role="tabpanel">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold">Historical Risk Assessments Log</h6>
+                <a href="{{ url_for('risk.assess', project_id=stats.project.id) }}" class="btn btn-sm btn-danger">
+                    <i class="fa-solid fa-calculator me-1"></i> Run New AI Assessment
+                </a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Assessment Date</th>
+                            <th>Budget Risk</th>
+                            <th>Schedule Delay Risk</th>
+                            <th>Overall Status</th>
+                            <th>Assessed By</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if risk_history %}
+                            {% for r in risk_history %}
+                            <tr>
+                                <td>{{ r.assessment_date|date_fmt }}</td>
+                                <td>
+                                    <span class="badge {% if r.budget_risk_level == 'High' %}badge-risk-high{% elif r.budget_risk_level == 'Medium' %}badge-risk-medium{% else %}badge-risk-low{% endif %}">
+                                        {{ r.budget_risk_level }} ({{ r.budget_risk_score }}/100)
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge {% if r.schedule_risk_level == 'High' %}badge-risk-high{% elif r.schedule_risk_level == 'Medium' %}badge-risk-medium{% else %}badge-risk-low{% endif %}">
+                                        {{ r.schedule_risk_level }} ({{ r.schedule_risk_score }}/100)
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge {% if r.overall_risk_status == 'High' %}bg-danger{% elif r.overall_risk_status == 'Medium' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                                        {{ r.overall_risk_status }}
+                                    </span>
+                                </td>
+                                <td><small class="text-muted">{{ r.assessor_name or 'System Baseline' }}</small></td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">No risk assessments logged yet. Click 'Run New AI Assessment' above.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

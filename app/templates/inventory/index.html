@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+{% block title %}Material Inventory & Stock Alerts{% endblock %}
+{% block page_title %}Material Inventory Management{% endblock %}
+{% block page_subtitle %}Track essential construction materials, site dispatches, and automated low-stock warnings{% endblock %}
+
+{% block content %}
+<!-- KPI Metrics Row -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-4 col-md-4">
+        <div class="stat-card d-flex align-items-center">
+            <div class="stat-icon cyan me-3"><i class="fa-solid fa-boxes-stacked text-primary"></i></div>
+            <div>
+                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Cataloged Materials</small>
+                <h5 class="fw-bold mb-0 text-dark">{{ total_items }} Items</h5>
+                <small class="text-muted">Active site stock lines</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-4">
+        <div class="stat-card d-flex align-items-center">
+            <div class="stat-icon rose me-3"><i class="fa-solid fa-triangle-exclamation text-danger"></i></div>
+            <div>
+                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Low-Stock Warnings</small>
+                <h5 class="fw-bold mb-0 {% if low_stock_count > 0 %}text-danger{% else %}text-success{% endif %}">
+                    {{ low_stock_count }} Alert{{ 's' if low_stock_count != 1 else '' }}
+                </h5>
+                <small class="text-muted">Items at or below safety threshold</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-4">
+        <div class="stat-card d-flex align-items-center">
+            <div class="stat-icon emerald me-3"><i class="fa-solid fa-vault text-success"></i></div>
+            <div>
+                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Total Inventory Valuation</small>
+                <h5 class="fw-bold mb-0 text-dark">{{ total_inventory_val|currency }}</h5>
+                <small class="text-muted">On-site asset evaluation</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters Bar -->
+<div class="card mb-4 bg-white shadow-sm border-0">
+    <div class="card-body py-3">
+        <form method="GET" action="{{ url_for('inventory.index') }}" class="row g-2 align-items-center">
+            <div class="col-lg-3 col-md-4">
+                <input type="text" name="search" class="form-control form-control-sm" placeholder="Search material name, code, supplier..." value="{{ search }}">
+            </div>
+            <div class="col-lg-3 col-md-4">
+                <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="All">All Material Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-2">
+                <select name="low_stock" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="All">All Stock Levels</option>
+                    <option value="1" {% if selected_low_stock == '1' %}selected{% endif %}>Low Stock Only</option>
+                </select>
+            </div>
+            <div class="col-lg-4 col-md-12 text-lg-end text-start">
+                <div class="btn-group btn-group-sm">
+                    <a href="{{ url_for('inventory.transaction') }}" class="btn btn-outline-primary">
+                        <i class="fa-solid fa-right-left me-1"></i> Stock Movement
+                    </a>
+                    {% if current_user_role in ['Admin', 'Project Manager', 'Site Supervisor'] %}
+                    <a href="{{ url_for('inventory.create') }}" class="btn btn-primary">
+                        <i class="fa-solid fa-plus me-1"></i> Add Material
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Material Inventory Table -->
+<div class="card">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-bold"><i class="fa-solid fa-boxes-packing me-2 text-primary"></i> Site Materials & Safety Thresholds ({{ materials|length }})</h6>
+        <div class="btn-group btn-group-sm">
+            <a href="{{ url_for('inventory.history') }}" class="btn btn-outline-secondary">
+                <i class="fa-solid fa-clock-rotate-left me-1"></i> Movement Log
+            </a>
+            <a href="{{ url_for('reports.export_csv', data_type='inventory') }}" class="btn btn-outline-success">
+                <i class="fa-solid fa-file-csv me-1"></i> Export Inventory CSV
+            </a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Item Code & Name</th>
+                    <th>Category</th>
+                    <th>Current Stock</th>
+                    <th>Safety Minimum</th>
+                    <th>Unit Rate</th>
+                    <th>Total Valuation</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if materials %}
+                    {% for m in materials %}
+                    <tr class="{% if m.is_low_stock %}table-warning-subtle{% endif %}">
+                        <td>
+                            <div class="fw-bold text-dark">{{ m.name }}</div>
+                            <small class="text-muted"><code>{{ m.item_code }}</code> &bull; {{ m.storage_location or 'Main Site Depot' }}</small>
+                        </td>
+                        <td><span class="badge bg-light text-dark border">{{ m.category }}</span></td>
+                        <td>
+                            <span class="fw-bold fs-6 {% if m.is_low_stock %}text-danger{% else %}text-dark{% endif %}">
+                                {{ m.current_stock|int }} {{ m.unit }}
+                            </span>
+                        </td>
+                        <td>
+                            <small class="text-secondary fw-semibold">{{ m.minimum_threshold|int }} {{ m.unit }}</small>
+                        </td>
+                        <td><small class="text-muted">{{ m.unit_price|currency }} / {{ m.unit }}</small></td>
+                        <td><span class="fw-semibold text-dark">{{ m.total_valuation|currency }}</span></td>
+                        <td>
+                            {% if m.is_low_stock %}
+                                <span class="badge bg-danger text-white"><i class="fa-solid fa-triangle-exclamation me-1"></i> LOW STOCK</span>
+                            {% else %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Adequate</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('inventory.transaction', material_id=m.id) }}" class="btn btn-outline-primary" title="Record Stock Movement">
+                                    <i class="fa-solid fa-dolly me-1"></i> Movement
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-5">
+                            <i class="fa-solid fa-box-open fs-3 d-block mb-2"></i>
+                            No materials found matching your search.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

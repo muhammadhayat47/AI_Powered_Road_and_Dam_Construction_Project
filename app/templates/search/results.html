@@ -1,0 +1,268 @@
+{% extends 'base.html' %}
+{% block title %}Universal Search{% endblock %}
+{% block page_title %}Universal Search Results{% endblock %}
+{% block page_subtitle %}Cross-system unified query matching across all project modules{% endblock %}
+
+{% block content %}
+<!-- Search Header Input -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body p-4">
+        <form method="GET" action="{{ url_for('search.results') }}" class="row g-2">
+            <div class="col-md-10">
+                <div class="input-group input-group-lg">
+                    <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                    <input type="text" name="q" value="{{ q }}" class="form-control border-start-0"
+                           placeholder="Search projects, personnel, tasks, inventory, expenses, CNIC, attendance..."
+                           autofocus required>
+                </div>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-primary btn-lg">
+                    <i class="fa-solid fa-search me-1"></i> Search
+                </button>
+            </div>
+        </form>
+        {% if q %}
+        <div class="mt-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-muted">Showing results for:</span> <strong>"{{ q }}"</strong>
+                <span class="badge bg-secondary ms-2">{{ total_count }} matched records</span>
+            </div>
+            <a href="{{ url_for('search.results') }}" class="btn btn-sm btn-outline-secondary">Clear Search</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if not q %}
+<!-- Initial Welcome State -->
+<div class="card shadow-sm text-center py-5">
+    <div class="card-body">
+        <i class="fa-solid fa-compass fa-3x text-primary mb-3"></i>
+        <h4 class="fw-bold">Universal Infrastructure Search</h4>
+        <p class="text-muted mx-auto" style="max-width: 520px;">
+            Search seamlessly across Construction Projects, Tasks, Workforce Directory (by Name, ID, CNIC, Passport),
+            Material Inventory, Expenses, Designations, and Attendance records.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+            <span class="badge bg-light text-dark border p-2">Example: <em>Karakoram</em></span>
+            <span class="badge bg-light text-dark border p-2">Example: <em>Cement</em></span>
+            <span class="badge bg-light text-dark border p-2">Example: <em>Excavation</em></span>
+            <span class="badge bg-light text-dark border p-2">Example: <em>WF-20261029</em></span>
+        </div>
+    </div>
+</div>
+
+{% elif total_count == 0 %}
+<!-- Empty State -->
+<div class="card shadow-sm text-center py-5">
+    <div class="card-body">
+        <i class="fa-solid fa-folder-open fa-3x text-muted mb-3"></i>
+        <h4 class="fw-bold">No Matching Records Found</h4>
+        <p class="text-muted">No entries matched "<strong>{{ q }}</strong>" across any system module.</p>
+        <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline-primary mt-2">Return to Dashboard</a>
+    </div>
+</div>
+
+{% else %}
+<!-- Categorized Results Accordion/Cards -->
+<div class="row g-4">
+
+    <!-- 1. Construction Projects -->
+    {% if results.projects %}
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-road-bridge me-2"></i>Construction Projects ({{ results.projects|length }})</span>
+                <a href="{{ url_for('projects.index') }}" class="btn btn-sm btn-outline-light">All Projects</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr><th>Code</th><th>Project Name</th><th>Type</th><th>Location</th><th>Progress</th><th>Status</th><th>Action</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for p in results.projects %}
+                        <tr>
+                            <td><span class="badge bg-primary">{{ p.code }}</span></td>
+                            <td class="fw-semibold">{{ p.name }}</td>
+                            <td>{{ p.type }}</td>
+                            <td>{{ p.location }}</td>
+                            <td style="width: 140px;">
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar bg-success" style="width: {{ p.overall_progress }}%;"></div>
+                                </div>
+                                <small class="text-muted">{{ p.overall_progress }}%</small>
+                            </td>
+                            <td><span class="badge bg-secondary">{{ p.status }}</span></td>
+                            <td>
+                                <a href="{{ url_for('projects.detail', project_id=p.id) }}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fa-solid fa-eye me-1"></i>View
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 2. Workforce Personnel -->
+    {% if results.personnel %}
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-id-badge me-2"></i>Workforce Personnel ({{ results.personnel|length }})</span>
+                <a href="{{ url_for('workforce.personnel') }}" class="btn btn-sm btn-outline-light">All Personnel</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr><th>Worker ID</th><th>Full Name</th><th>CNIC</th><th>Designation</th><th>Project</th><th>Phone</th><th>Status</th><th>Action</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for w in results.personnel %}
+                        <tr>
+                            <td><code>{{ w.personnel_id }}</code></td>
+                            <td class="fw-semibold">{{ w.full_name }}</td>
+                            <td>
+                                <span class="font-monospace small">{{ w.masked_cnic }}</span>
+                                {% if current_user_role == 'Admin' %}
+                                <span class="badge bg-primary-subtle text-primary border" style="font-size:0.6rem;">Admin</span>
+                                {% else %}
+                                <span class="badge bg-light text-muted border" style="font-size:0.6rem;"><i class="fa-solid fa-lock"></i></span>
+                                {% endif %}
+                            </td>
+                            <td>{{ w.designation_name or '—' }}</td>
+                            <td>{{ w.project_name or 'Unassigned' }}</td>
+                            <td>{{ w.phone }}</td>
+                            <td><span class="badge bg-success">{{ w.status }}</span></td>
+                            <td>
+                                <a href="{{ url_for('workforce.personnel_detail', pid=w.id) }}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fa-solid fa-user me-1"></i>Profile
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 3. Tasks & Schedule -->
+    {% if results.tasks %}
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-light fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-list-check me-2 text-primary"></i>Tasks &amp; Milestones ({{ results.tasks|length }})</span>
+                <a href="{{ url_for('tasks.index') }}" class="btn btn-sm btn-outline-secondary">View All</a>
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for t in results.tasks %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold">{{ t.task_name }}</div>
+                        <small class="text-muted">{{ t.project_name }} • Due: {{ t.planned_end_date | date_fmt }}</small>
+                    </div>
+                    <span class="badge {% if t.status == 'Completed' %}bg-success{% elif t.status == 'In Progress' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                        {{ t.status }}
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 4. Material Inventory -->
+    {% if results.inventory %}
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-light fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-boxes-stacked me-2 text-warning"></i>Material Inventory ({{ results.inventory|length }})</span>
+                <a href="{{ url_for('inventory.index') }}" class="btn btn-sm btn-outline-secondary">View All</a>
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for m in results.inventory %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold">{{ m.name }} <small class="text-muted">({{ m.item_code }})</small></div>
+                        <small class="text-muted">Category: {{ m.category }}</small>
+                    </div>
+                    <div class="text-end">
+                        <span class="fw-bold">{{ m.current_stock }} {{ m.unit }}</span>
+                        {% if m.current_stock < m.minimum_threshold %}
+                        <span class="badge bg-danger ms-1">Low Stock</span>
+                        {% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 5. Budget & Expenses -->
+    {% if results.expenses %}
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-light fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-file-invoice-dollar me-2 text-success"></i>Expenses &amp; Invoices ({{ results.expenses|length }})</span>
+                <a href="{{ url_for('expenses.index') }}" class="btn btn-sm btn-outline-secondary">View All</a>
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for e in results.expenses %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold">{{ e.category }} — {{ e.invoice_number or 'No Invoice #' }}</div>
+                        <small class="text-muted">{{ e.project_name }} • {{ e.expense_date | date_fmt }}</small>
+                        {% if e.description %}
+                        <div class="small text-muted text-truncate" style="max-width: 280px;">{{ e.description }}</div>
+                        {% endif %}
+                    </div>
+                    <span class="fw-bold text-success">{{ e.amount | currency }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 6. Designations & Attendance -->
+    {% if results.designations or results.attendance %}
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-light fw-semibold">
+                <i class="fa-solid fa-users-gear me-2 text-info"></i>Roles &amp; Attendance Records
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for d in results.designations %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold"><i class="fa-solid fa-briefcase me-2 text-secondary"></i>{{ d.name }}</div>
+                        <small class="text-muted">Category: {{ d.category }}</small>
+                    </div>
+                    <span class="badge bg-secondary">{{ d.status }}</span>
+                </li>
+                {% endfor %}
+                {% for a in results.attendance %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold"><i class="fa-solid fa-calendar-check me-2 text-secondary"></i>{{ a.full_name }} ({{ a.personnel_id }})</div>
+                        <small class="text-muted">{{ a.project_name }} • {{ a.work_date | date_fmt }}</small>
+                    </div>
+                    <span class="badge bg-info text-dark">{{ a.status }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,741 @@
+{% extends 'base.html' %}
+{% block title %}User Management &amp; RBAC{% endblock %}
+{% block page_title %}User Management &amp; Role-Based Access Control{% endblock %}
+{% block page_subtitle %}Manage system users, role permissions, and individual module access overrides{% endblock %}
+
+{% block extra_head %}
+<style>
+    .role-access-card {
+        cursor: pointer;
+        border: 1px solid var(--theme-border);
+        border-radius: 12px;
+        background: var(--theme-bg-card);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    .role-access-card:hover {
+        transform: translateY(-4px);
+        box-shadow: var(--theme-shadow-lg);
+        border-color: var(--accent-amber);
+    }
+    .role-access-card::before {
+        content: '';
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        height: 4px;
+    }
+    .role-access-card.role-danger::before  { background: linear-gradient(90deg, #ef4444, #b91c1c); }
+    .role-access-card.role-primary::before { background: linear-gradient(90deg, #0284c7, #0369a1); }
+    .role-access-card.role-success::before { background: linear-gradient(90deg, #10b981, #047857); }
+    .role-access-card.role-secondary::before { background: linear-gradient(90deg, #64748b, #475569); }
+
+    .user-clickable-row {
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    .user-clickable-row:hover {
+        background-color: var(--theme-table-hover-bg) !important;
+    }
+    .perm-switch {
+        width: 2.3em !important;
+        height: 1.2em !important;
+        cursor: pointer;
+    }
+    .modal-xl-rbac {
+        max-width: 980px;
+    }
+    .perm-source-badge {
+        font-size: 0.7rem;
+        padding: 0.22rem 0.55rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Toast / Alert Container for RBAC Actions -->
+<div id="rbacAlertArea" class="mb-3"></div>
+
+<!-- Section 1: Clickable Role Access Cards -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-user-shield me-2 text-warning"></i> Role Access Profiles</h6>
+        <small class="text-muted">Click any role card to inspect and customize its default module permissions</small>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    {% for rc in role_cards %}
+    <div class="col-xl-3 col-md-6">
+        <div class="card role-access-card role-{{ rc.color }} h-100 mb-0"
+             role="button"
+             tabindex="0"
+             data-role-name="{{ rc.name }}"
+             onclick="openRoleModal('{{ rc.name }}')"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRoleModal('{{ rc.name }}');}">
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded-3 bg-{{ rc.color }}-subtle text-{{ rc.color }} d-flex align-items-center justify-content-center"
+                             style="width:40px;height:40px;font-size:1.1rem;">
+                            <i class="{{ rc.icon }}"></i>
+                        </div>
+                        <div>
+                            <h6 class="fw-bold mb-0">{{ rc.name }}</h6>
+                            <span class="badge bg-{{ rc.color }}-subtle text-{{ rc.color }} border" style="font-size:0.68rem;">
+                                {{ rc.user_count }} Active User{{ 's' if rc.user_count != 1 else '' }}
+                            </span>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-sliders text-muted" title="Configure Role Permissions"></i>
+                </div>
+                <p class="text-muted small mb-3 flex-grow-1" style="font-size:0.8rem;">{{ rc.description }}</p>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                    <small class="fw-semibold" style="font-size:0.76rem;">
+                        <i class="fa-solid fa-cubes me-1 text-primary"></i>
+                        <span id="roleModCount-{{ rc.name|replace(' ', '_') }}">{{ rc.module_count }}</span> / {{ rc.total_modules }} Modules
+                    </small>
+                    <span class="text-primary fw-semibold" style="font-size:0.76rem;">
+                        Manage <i class="fa-solid fa-arrow-right ms-1"></i>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Section 2: Register User & System Users Table -->
+<div class="row g-4">
+    <!-- User Creation Form -->
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-user-plus me-2 text-primary"></i> Register New User</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('auth.users') }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Username *</label>
+                        <input type="text" name="username" class="form-control form-control-sm" required placeholder="e.g. jkhan">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Email Address *</label>
+                        <input type="email" name="email" class="form-control form-control-sm" required placeholder="user@construction.local">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Full Name *</label>
+                        <input type="text" name="full_name" class="form-control form-control-sm" required placeholder="Engr. Jamil Khan">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">System Role *</label>
+                        <select name="role" class="form-select form-select-sm" required>
+                            <option value="Site Supervisor">Site Supervisor (Field tasks &amp; inventory)</option>
+                            <option value="Project Manager">Project Manager (Projects, tasks &amp; risk)</option>
+                            <option value="Data Entry Staff">Data Entry Staff (Expenses &amp; stock records)</option>
+                            <option value="Admin">System Administrator (Full access)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Initial Password *</label>
+                        <input type="password" name="password" class="form-control form-control-sm" required minlength="6" placeholder="Min 6 characters">
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary w-100"><i class="fa-solid fa-plus me-1"></i> Create User Account</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Users List Table -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h6 class="mb-0 fw-bold"><i class="fa-solid fa-users me-2 text-primary"></i> System Users ({{ users|length }})</h6>
+                    <small class="text-muted" style="font-size:0.75rem;">Click any user row to inspect and customize individual module access</small>
+                </div>
+                <form method="GET" action="{{ url_for('auth.users') }}" class="d-flex flex-wrap gap-2 align-items-center">
+                    <input type="text" name="search" value="{{ search_q }}" class="form-control form-control-sm" style="width:180px;" placeholder="Search name, username...">
+                    <select name="role" class="form-select form-select-sm" style="width:155px;" onchange="this.form.submit()">
+                        <option value="">All Roles</option>
+                        {% for r in valid_roles %}
+                        <option value="{{ r }}" {% if role_filter == r %}selected{% endif %}>{{ r }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    {% if search_q or role_filter %}
+                    <a href="{{ url_for('auth.users') }}" class="btn btn-sm btn-outline-secondary" title="Clear Filters"><i class="fa-solid fa-xmark"></i></a>
+                    {% endif %}
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>User</th>
+                            <th>Role</th>
+                            <th>Access Source</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if users %}
+                        {% for u in users %}
+                        <tr class="user-clickable-row"
+                            data-user-id="{{ u.id }}"
+                            onclick="openUserAccessModal({{ u.id }})">
+                            <td>
+                                <div class="fw-bold">{{ u.full_name }}</div>
+                                <small class="text-muted">@{{ u.username }} &bull; {{ u.email }}</small>
+                            </td>
+                            <td>
+                                {% if u.role == 'Admin' %}
+                                    <span class="badge bg-danger">Admin</span>
+                                {% elif u.role == 'Project Manager' %}
+                                    <span class="badge bg-primary">Project Manager</span>
+                                {% elif u.role == 'Site Supervisor' %}
+                                    <span class="badge bg-success">Site Supervisor</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Data Entry Staff</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if u.override_count and u.override_count > 0 %}
+                                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle perm-source-badge">
+                                        <i class="fa-solid fa-user-pen me-1"></i>{{ u.override_count }} Override{{ 's' if u.override_count > 1 else '' }}
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary border perm-source-badge">
+                                        <i class="fa-solid fa-layer-group me-1"></i>Role Default
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if u.is_active %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+                                {% else %}
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td><small class="text-muted">{{ u.created_at|date_fmt }}</small></td>
+                            <td class="text-end" onclick="event.stopPropagation();">
+                                <div class="d-inline-flex gap-1 align-items-center">
+                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                            onclick="openUserAccessModal({{ u.id }})"
+                                            title="Manage User Access">
+                                        <i class="fa-solid fa-key"></i>
+                                    </button>
+                                    {% if u.id != session.user_id %}
+                                    <form method="POST" action="{{ url_for('auth.toggle_user', user_id=u.id) }}" class="d-inline" data-confirm="Are you sure you want to change this user's active status?">
+                                        <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                                            {% if u.is_active %}Deactivate{% else %}Activate{% endif %}
+                                        </button>
+                                    </form>
+                                    {% else %}
+                                    <span class="badge bg-light text-muted border">Current User</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                <i class="fa-solid fa-users-slash fs-4 d-block mb-2"></i>
+                                No users match your search criteria.
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     MODAL 1: Role Permissions Management Modal
+     ========================================================= -->
+<div class="modal fade" id="rolePermissionsModal" tabindex="-1" aria-labelledby="roleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl-rbac modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title fw-bold" id="roleModalLabel">
+                        <i class="fa-solid fa-user-shield text-warning me-2"></i>
+                        <span id="roleModalTitle">Role Permissions</span>
+                    </h5>
+                    <small class="text-muted" id="roleModalSubtitle"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="roleModalAlert"></div>
+                <div id="roleModalLoading" class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="text-muted mt-2 mb-0">Loading role permission matrix...</p>
+                </div>
+                <div id="roleModalContent" class="d-none">
+                    <div class="alert alert-info py-2 small mb-3" id="roleAdminNotice" style="display:none;">
+                        <i class="fa-solid fa-lock me-1"></i>
+                        <strong>Security Lock:</strong> The Admin role always retains full access to User Management to prevent system lockout.
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Module</th>
+                                    <th class="text-center">View</th>
+                                    <th class="text-center">Create</th>
+                                    <th class="text-center">Edit</th>
+                                    <th class="text-center">Delete</th>
+                                </tr>
+                            </thead>
+                            <tbody id="roleMatrixBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <button type="button" class="btn btn-outline-warning btn-sm" id="btnResetRolePerms" onclick="resetRolePermissions()">
+                    <i class="fa-solid fa-rotate-left me-1"></i> Reset to Default
+                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnSaveRolePerms" onclick="saveRolePermissions()">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save Permissions
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     MODAL 2: Individual User Access Management Modal
+     ========================================================= -->
+<div class="modal fade" id="userAccessModal" tabindex="-1" aria-labelledby="userModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl-rbac modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title fw-bold" id="userModalLabel">
+                        <i class="fa-solid fa-key text-primary me-2"></i>
+                        <span id="userModalTitle">User Access Management</span>
+                    </h5>
+                    <small class="text-muted" id="userModalSubtitle"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="userModalAlert"></div>
+                <div id="userModalLoading" class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="text-muted mt-2 mb-0">Loading user access details...</p>
+                </div>
+                <div id="userModalContent" class="d-none">
+                    <!-- User Profile Summary Card -->
+                    <div class="card mb-3 border">
+                        <div class="card-body py-2 px-3">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-md-4">
+                                    <small class="text-muted d-block">Full Name &amp; Username</small>
+                                    <strong id="umFullName"></strong>
+                                    <span class="text-muted small ms-1" id="umUsername"></span>
+                                </div>
+                                <div class="col-md-3">
+                                    <small class="text-muted d-block">Email Address</small>
+                                    <span class="small fw-semibold" id="umEmail"></span>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-muted mb-1">Assigned Role</label>
+                                    <select id="umRoleSelect" class="form-select form-select-sm"></select>
+                                </div>
+                                <div class="col-md-2 text-md-end">
+                                    <small class="text-muted d-block">Account Status</small>
+                                    <span id="umStatusBadge"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="umSelfWarning" class="alert alert-warning py-2 small mb-3 d-none">
+                        <i class="fa-solid fa-shield-halved me-1"></i>
+                        You are viewing your own account. Self-modification of role and permissions is disabled for security.
+                    </div>
+
+                    <!-- Permissions Matrix -->
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Module</th>
+                                    <th class="text-center">View</th>
+                                    <th class="text-center">Create</th>
+                                    <th class="text-center">Edit</th>
+                                    <th class="text-center">Delete</th>
+                                    <th class="text-center">Permission Source</th>
+                                </tr>
+                            </thead>
+                            <tbody id="userMatrixBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <button type="button" class="btn btn-outline-warning btn-sm" id="btnResetUserPerms" onclick="resetUserPermissions()">
+                    <i class="fa-solid fa-rotate-left me-1"></i> Reset to Default
+                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnSaveUserPerms" onclick="saveUserPermissions()">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save Permissions
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentRoleName = null;
+let currentUserId = null;
+let currentUserIsSelf = false;
+let currentUserModules = [];
+
+function showRbacAlert(containerId, message, type = 'success') {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.innerHTML = `
+        <div class="alert alert-${type} alert-dismissible fade show py-2 small" role="alert">
+            ${message}
+            <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>`;
+}
+
+// =====================================================================
+// ROLE PERMISSIONS MODAL
+// =====================================================================
+function openRoleModal(roleName) {
+    currentRoleName = roleName;
+    document.getElementById('roleModalTitle').textContent = `${roleName} — Default Permissions`;
+    document.getElementById('roleModalSubtitle').textContent = 'Inspect and customize module access for all users with this role';
+    document.getElementById('roleModalAlert').innerHTML = '';
+    document.getElementById('roleModalLoading').classList.remove('d-none');
+    document.getElementById('roleModalContent').classList.add('d-none');
+    document.getElementById('roleAdminNotice').style.display = (roleName === 'Admin') ? 'block' : 'none';
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('rolePermissionsModal'));
+    modal.show();
+
+    fetch(`/auth/roles/${encodeURIComponent(roleName)}/permissions`, {
+        headers: { 'Accept': 'application/json' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.error) {
+            showRbacAlert('roleModalAlert', data.error, 'danger');
+            document.getElementById('roleModalLoading').classList.add('d-none');
+            return;
+        }
+        document.getElementById('roleModalSubtitle').textContent =
+            `${data.role.user_count} active user(s) • ${data.role.description}`;
+
+        const tbody = document.getElementById('roleMatrixBody');
+        tbody.innerHTML = '';
+        data.matrix.forEach(m => {
+            const locked = (roleName === 'Admin' && m.module_key === 'user_management');
+            tbody.insertAdjacentHTML('beforeend', `
+                <tr data-module-key="${m.module_key}">
+                    <td>
+                        <div class="fw-semibold"><i class="${m.icon_class} me-2 text-primary"></i>${m.display_name}</div>
+                        <small class="text-muted">${m.description || ''}</small>
+                    </td>
+                    ${['view', 'create', 'edit', 'delete'].map(act => `
+                        <td class="text-center">
+                            <div class="form-check form-switch d-inline-flex justify-content-center m-0">
+                                <input class="form-check-input perm-switch role-perm-chk"
+                                       type="checkbox"
+                                       data-module="${m.module_key}"
+                                       data-action="${act}"
+                                       ${m['can_' + act] ? 'checked' : ''}
+                                       ${locked ? 'disabled title="Locked for Admin security"' : ''}>
+                            </div>
+                        </td>
+                    `).join('')}
+                </tr>
+            `);
+        });
+
+        document.getElementById('roleModalLoading').classList.add('d-none');
+        document.getElementById('roleModalContent').classList.remove('d-none');
+    })
+    .catch(() => {
+        document.getElementById('roleModalLoading').classList.add('d-none');
+        showRbacAlert('roleModalAlert', 'Failed to load role permissions.', 'danger');
+    });
+}
+
+function saveRolePermissions() {
+    if (!currentRoleName) return;
+    const btn = document.getElementById('btnSaveRolePerms');
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+
+    const payload = {};
+    document.querySelectorAll('#roleMatrixBody tr').forEach(row => {
+        const mk = row.dataset.moduleKey;
+        payload[mk] = {};
+        row.querySelectorAll('.role-perm-chk').forEach(chk => {
+            payload[mk][chk.dataset.action] = chk.checked;
+        });
+    });
+
+    fetch(`/auth/roles/${encodeURIComponent(currentRoleName)}/permissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ permissions: payload })
+    })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        if (!ok || d.error) {
+            showRbacAlert('roleModalAlert', d.error || 'Error saving role permissions.', 'danger');
+            return;
+        }
+        showRbacAlert('roleModalAlert', `<i class="fa-solid fa-circle-check me-1"></i> ${d.message}`, 'success');
+        const countEl = document.getElementById(`roleModCount-${currentRoleName.replace(/ /g, '_')}`);
+        if (countEl && typeof d.module_count === 'number') {
+            countEl.textContent = d.module_count;
+        }
+        showRbacAlert('rbacAlertArea', `<i class="fa-solid fa-circle-check me-1"></i> ${d.message}`, 'success');
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        showRbacAlert('roleModalAlert', 'Network error while saving permissions.', 'danger');
+    });
+}
+
+function resetRolePermissions() {
+    if (!currentRoleName) return;
+    if (!confirm(`Reset all permissions for "${currentRoleName}" back to factory defaults?`)) return;
+
+    const btn = document.getElementById('btnResetRolePerms');
+    btn.disabled = true;
+    fetch(`/auth/roles/${encodeURIComponent(currentRoleName)}/permissions/reset`, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    })
+    .then(r => r.json())
+    .then(d => {
+        btn.disabled = false;
+        if (d.error) {
+            showRbacAlert('roleModalAlert', d.error, 'danger');
+            return;
+        }
+        openRoleModal(currentRoleName);
+        showRbacAlert('rbacAlertArea', `<i class="fa-solid fa-rotate-left me-1"></i> ${d.message}`, 'info');
+    })
+    .catch(() => {
+        btn.disabled = false;
+        showRbacAlert('roleModalAlert', 'Failed to reset permissions.', 'danger');
+    });
+}
+
+// =====================================================================
+// USER ACCESS MANAGEMENT MODAL
+// =====================================================================
+function openUserAccessModal(userId) {
+    currentUserId = userId;
+    document.getElementById('userModalAlert').innerHTML = '';
+    document.getElementById('userModalLoading').classList.remove('d-none');
+    document.getElementById('userModalContent').classList.add('d-none');
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('userAccessModal'));
+    modal.show();
+
+    fetch(`/auth/users/${userId}/access`, {
+        headers: { 'Accept': 'application/json' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.error) {
+            document.getElementById('userModalLoading').classList.add('d-none');
+            showRbacAlert('userModalAlert', data.error, 'danger');
+            return;
+        }
+
+        const u = data.user;
+        currentUserIsSelf = data.is_self;
+        currentUserModules = data.modules;
+
+        document.getElementById('userModalTitle').textContent = `${u.full_name} — Access & Permissions`;
+        document.getElementById('userModalSubtitle').textContent = `Account created ${u.created_at}`;
+        document.getElementById('umFullName').textContent = u.full_name;
+        document.getElementById('umUsername').textContent = `@${u.username}`;
+        document.getElementById('umEmail').textContent = u.email;
+        document.getElementById('umStatusBadge').innerHTML = u.is_active
+            ? '<span class="badge bg-success-subtle text-success border">Active</span>'
+            : '<span class="badge bg-danger-subtle text-danger border">Inactive</span>';
+
+        const roleSelect = document.getElementById('umRoleSelect');
+        roleSelect.innerHTML = data.valid_roles.map(r =>
+            `<option value="${r}" ${r === u.role ? 'selected' : ''}>${r}</option>`
+        ).join('');
+        roleSelect.disabled = currentUserIsSelf;
+
+        document.getElementById('umSelfWarning').classList.toggle('d-none', !currentUserIsSelf);
+        document.getElementById('btnSaveUserPerms').disabled = currentUserIsSelf;
+        document.getElementById('btnResetUserPerms').disabled = currentUserIsSelf;
+
+        renderUserMatrix(data.modules, currentUserIsSelf);
+
+        document.getElementById('userModalLoading').classList.add('d-none');
+        document.getElementById('userModalContent').classList.remove('d-none');
+    })
+    .catch(() => {
+        document.getElementById('userModalLoading').classList.add('d-none');
+        showRbacAlert('userModalAlert', 'Failed to load user access details.', 'danger');
+    });
+}
+
+function renderUserMatrix(modules, isSelf) {
+    const tbody = document.getElementById('userMatrixBody');
+    tbody.innerHTML = '';
+
+    modules.forEach(m => {
+        const srcBadge = m.has_override
+            ? `<span class="badge bg-warning-subtle text-warning border border-warning-subtle perm-source-badge"><i class="fa-solid fa-user-pen me-1"></i>Individual Override</span>`
+            : `<span class="badge bg-secondary-subtle text-secondary border perm-source-badge"><i class="fa-solid fa-layer-group me-1"></i>Role</span>`;
+
+        tbody.insertAdjacentHTML('beforeend', `
+            <tr data-module-key="${m.module_key}">
+                <td>
+                    <div class="fw-semibold"><i class="${m.icon_class} me-2 text-primary"></i>${m.display_name}</div>
+                    <small class="text-muted">${m.description || ''}</small>
+                </td>
+                ${['view', 'create', 'edit', 'delete'].map(act => `
+                    <td class="text-center">
+                        <div class="form-check form-switch d-inline-flex justify-content-center m-0">
+                            <input class="form-check-input perm-switch user-perm-chk"
+                                   type="checkbox"
+                                   data-module="${m.module_key}"
+                                   data-action="${act}"
+                                   data-role-default="${m['role_' + act] ? '1' : '0'}"
+                                   ${m['eff_' + act] ? 'checked' : ''}
+                                   ${isSelf ? 'disabled' : ''}
+                                   onchange="refreshRowSourceBadge(this)">
+                        </div>
+                    </td>
+                `).join('')}
+                <td class="text-center row-source-cell">${srcBadge}</td>
+            </tr>
+        `);
+    });
+}
+
+function refreshRowSourceBadge(chk) {
+    const row = chk.closest('tr');
+    let hasOverride = false;
+    row.querySelectorAll('.user-perm-chk').forEach(input => {
+        const roleDef = input.dataset.roleDefault === '1';
+        if (input.checked !== roleDef) hasOverride = true;
+    });
+    const cell = row.querySelector('.row-source-cell');
+    cell.innerHTML = hasOverride
+        ? `<span class="badge bg-warning-subtle text-warning border border-warning-subtle perm-source-badge"><i class="fa-solid fa-user-pen me-1"></i>Individual Override</span>`
+        : `<span class="badge bg-secondary-subtle text-secondary border perm-source-badge"><i class="fa-solid fa-layer-group me-1"></i>Role</span>`;
+}
+
+function saveUserPermissions() {
+    if (!currentUserId || currentUserIsSelf) return;
+
+    // Confirm if revoking view access on critical modules
+    const revokedCritical = [];
+    document.querySelectorAll('#userMatrixBody tr').forEach(row => {
+        const mk = row.dataset.moduleKey;
+        const viewChk = row.querySelector('.user-perm-chk[data-action="view"]');
+        if (viewChk && viewChk.dataset.roleDefault === '1' && !viewChk.checked &&
+            ['projects', 'expenses', 'user_management'].includes(mk)) {
+            revokedCritical.push(mk);
+        }
+    });
+    if (revokedCritical.length > 0) {
+        if (!confirm(`You are removing view access to important module(s): ${revokedCritical.join(', ')}. Continue?`)) {
+            return;
+        }
+    }
+
+    const btn = document.getElementById('btnSaveUserPerms');
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+
+    const payload = {};
+    document.querySelectorAll('#userMatrixBody tr').forEach(row => {
+        const mk = row.dataset.moduleKey;
+        payload[mk] = {};
+        row.querySelectorAll('.user-perm-chk').forEach(chk => {
+            payload[mk][chk.dataset.action] = chk.checked;
+        });
+    });
+
+    const selectedRole = document.getElementById('umRoleSelect').value;
+
+    fetch(`/auth/users/${currentUserId}/permissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ role: selectedRole, permissions: payload })
+    })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        if (!ok || d.error) {
+            showRbacAlert('userModalAlert', d.error || 'Error saving user permissions.', 'danger');
+            return;
+        }
+        showRbacAlert('userModalAlert', `<i class="fa-solid fa-circle-check me-1"></i> ${d.message}`, 'success');
+        setTimeout(() => window.location.reload(), 900);
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        showRbacAlert('userModalAlert', 'Network error while saving permissions.', 'danger');
+    });
+}
+
+function resetUserPermissions() {
+    if (!currentUserId || currentUserIsSelf) return;
+    if (!confirm('Clear all individual permission overrides for this user and revert to their role defaults?')) return;
+
+    const btn = document.getElementById('btnResetUserPerms');
+    btn.disabled = true;
+    fetch(`/auth/users/${currentUserId}/permissions/reset`, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    })
+    .then(r => r.json())
+    .then(d => {
+        btn.disabled = false;
+        if (d.error) {
+            showRbacAlert('userModalAlert', d.error, 'danger');
+            return;
+        }
+        openUserAccessModal(currentUserId);
+        showRbacAlert('rbacAlertArea', `<i class="fa-solid fa-rotate-left me-1"></i> ${d.message}`, 'info');
+    })
+    .catch(() => {
+        btn.disabled = false;
+        showRbacAlert('userModalAlert', 'Failed to reset user permissions.', 'danger');
+    });
+}
+</script>
+{% endblock %}

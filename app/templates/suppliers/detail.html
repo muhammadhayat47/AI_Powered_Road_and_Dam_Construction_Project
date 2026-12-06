@@ -1,0 +1,433 @@
+{% extends 'base.html' %}
+{% block title %}{{ s.name }} | Supplier Profile{% endblock %}
+{% block page_title %}{{ s.name }}{% endblock %}
+{% block page_subtitle %}Supplier Profile, Activity History &amp; Commercial Terms ({{ s.supplier_code }}){% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex justify-content-between align-items-center">
+    <a href="{{ url_for('suppliers.index') }}" class="btn btn-sm btn-outline-secondary">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Suppliers
+    </a>
+    <div class="d-flex gap-2">
+        {% if current_user_role in ['Admin', 'Project Manager'] %}
+        <form method="POST" action="{{ url_for('suppliers.toggle', sid=s.id) }}" class="d-inline">
+            <button type="submit" class="btn btn-sm {% if s.status == 'Active' %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
+                <i class="fa-solid fa-power-off me-1"></i> {% if s.status == 'Active' %}Deactivate{% else %}Activate{% endif %}
+            </button>
+        </form>
+        <a href="{{ url_for('suppliers.edit', sid=s.id) }}" class="btn btn-sm btn-warning">
+            <i class="fa-solid fa-pencil me-1"></i> Edit Profile
+        </a>
+        <a href="{{ url_for('purchase_orders.create') }}?supplier_id={{ s.id }}" class="btn btn-sm btn-primary">
+            <i class="fa-solid fa-cart-plus me-1"></i> Create PO
+        </a>
+        {% endif %}
+        {% if current_user_role == 'Admin' %}
+        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteSupplierModal">
+            <i class="fa-solid fa-trash me-1"></i> Delete
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Header Card -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-secondary font-monospace">{{ s.supplier_code }}</span>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ s.category }}</span>
+                    {% if s.status == 'Active' %}
+                    <span class="badge bg-success"><i class="fa-solid fa-circle-check me-1"></i>Active</span>
+                    {% else %}
+                    <span class="badge bg-secondary"><i class="fa-solid fa-circle-xmark me-1"></i>Inactive</span>
+                    {% endif %}
+                </div>
+                <h3 class="fw-bold mb-1">{{ s.name }}</h3>
+                <div class="text-muted small">
+                    <i class="fa-solid fa-location-dot me-1"></i>{{ s.address or 'No physical address recorded' }}
+                </div>
+            </div>
+            <div class="mt-3 mt-md-0 text-md-end">
+                <div class="text-muted small">Registered On</div>
+                <div class="fw-semibold">{{ s.created_at | date_fmt }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Financial Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-primary border-4 h-100">
+            <div class="card-body">
+                <span class="text-muted small text-uppercase fw-semibold">Total Invoiced</span>
+                <h4 class="fw-bold mb-0 text-dark">{{ tot_invoiced | currency }}</h4>
+                <small class="text-muted">Approved vendor invoices</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-success border-4 h-100">
+            <div class="card-body">
+                <span class="text-muted small text-uppercase fw-semibold">Total Paid</span>
+                <h4 class="fw-bold mb-0 text-success">{{ tot_paid | currency }}</h4>
+                <small class="text-muted">Cleared disbursements</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-start border-danger border-4 h-100">
+            <div class="card-body">
+                <span class="text-muted small text-uppercase fw-semibold">Outstanding Balance</span>
+                <h4 class="fw-bold mb-0 text-danger">{{ outstanding_balance | currency }}</h4>
+                <small class="text-muted">Pending payables</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Details & Commercial Terms -->
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold border-bottom">
+                <i class="fa-solid fa-address-card text-primary me-2"></i>Contact Details
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <td class="text-muted" style="width: 35%;">Contact Person:</td>
+                            <td class="fw-medium">{{ s.contact_person or '—' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Phone Number:</td>
+                            <td><a href="tel:{{ s.phone }}" class="text-decoration-none fw-medium">{{ s.phone }}</a></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Email Address:</td>
+                            <td>
+                                {% if s.email %}
+                                <a href="mailto:{{ s.email }}" class="text-decoration-none">{{ s.email }}</a>
+                                {% else %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Address:</td>
+                            <td>{{ s.address or '—' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold border-bottom">
+                <i class="fa-solid fa-file-contract text-success me-2"></i>Commercial &amp; Banking Terms
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <td class="text-muted" style="width: 35%;">Tax Number / NTN:</td>
+                            <td class="font-monospace fw-medium">{{ s.tax_number or '—' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Payment Terms:</td>
+                            <td><span class="badge bg-light text-dark border">{{ s.payment_terms }}</span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Bank Details:</td>
+                            <td><span class="text-break">{{ s.bank_details or '—' }}</span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Notes / Terms:</td>
+                            <td><span class="text-muted">{{ s.notes or 'No special contractual notes recorded.' }}</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Activity History Tabs -->
+<div class="card shadow-sm">
+    <div class="card-header bg-white border-bottom">
+        <ul class="nav nav-tabs card-header-tabs" id="supplierTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="orders-tab" data-bs-toggle="tab" data-bs-target="#orders-pane" type="button" role="tab">
+                    <i class="fa-solid fa-cart-shopping me-1"></i> Purchase Orders <span class="badge bg-secondary ms-1">{{ orders|length }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="deliveries-tab" data-bs-toggle="tab" data-bs-target="#deliveries-pane" type="button" role="tab">
+                    <i class="fa-solid fa-truck-ramp-box me-1"></i> Goods Receipts <span class="badge bg-secondary ms-1">{{ deliveries|length }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="invoices-tab" data-bs-toggle="tab" data-bs-target="#invoices-pane" type="button" role="tab">
+                    <i class="fa-solid fa-file-invoice me-1"></i> Invoices <span class="badge bg-secondary ms-1">{{ invoices|length }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="payments-tab" data-bs-toggle="tab" data-bs-target="#payments-pane" type="button" role="tab">
+                    <i class="fa-solid fa-receipt me-1"></i> Payments <span class="badge bg-secondary ms-1">{{ payments|length }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="fuel-tab" data-bs-toggle="tab" data-bs-target="#fuel-pane" type="button" role="tab">
+                    <i class="fa-solid fa-gas-pump me-1"></i> Fuel Transactions <span class="badge bg-secondary ms-1">{{ fuel_records|length }}</span>
+                </button>
+            </li>
+        </ul>
+    </div>
+    <div class="card-body p-0">
+        <div class="tab-content" id="supplierTabsContent">
+            <!-- Purchase Orders Pane -->
+            <div class="tab-pane fade show active p-3" id="orders-pane" role="tabpanel">
+                {% if orders %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>PO Number</th>
+                                <th>Order Date</th>
+                                <th>Project</th>
+                                <th>Status</th>
+                                <th class="text-end">Total Amount</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for po in orders %}
+                            <tr>
+                                <td><code>{{ po.po_number }}</code></td>
+                                <td>{{ po.order_date | date_fmt }}</td>
+                                <td>{{ po.project_name }}</td>
+                                <td>
+                                    {% if po.status == 'Draft' %}
+                                    <span class="badge bg-secondary">Draft</span>
+                                    {% elif po.status == 'Approved' %}
+                                    <span class="badge bg-primary">Approved</span>
+                                    {% elif po.status == 'Partially Received' %}
+                                    <span class="badge bg-info text-dark">Partially Received</span>
+                                    {% elif po.status == 'Received' %}
+                                    <span class="badge bg-success">Received</span>
+                                    {% elif po.status == 'Cancelled' %}
+                                    <span class="badge bg-danger">Cancelled</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end fw-semibold">{{ po.total_amount | currency }}</td>
+                                <td class="text-end">
+                                    <a href="{{ url_for('purchase_orders.detail', poid=po.id) }}" class="btn btn-sm btn-outline-primary">
+                                        <i class="fa-solid fa-eye"></i> View
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="fa-solid fa-cart-shopping fa-2x mb-2 text-secondary opacity-50"></i>
+                    <p class="mb-2">No purchase orders created for this supplier yet.</p>
+                    {% if current_user_role in ['Admin', 'Project Manager'] %}
+                    <a href="{{ url_for('purchase_orders.create') }}?supplier_id={{ s.id }}" class="btn btn-sm btn-primary">
+                        <i class="fa-solid fa-plus me-1"></i> Create First Purchase Order
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Goods Receipts Pane -->
+            <div class="tab-pane fade p-3" id="deliveries-pane" role="tabpanel">
+                {% if deliveries %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>GRN Number</th>
+                                <th>Delivery Date</th>
+                                <th>Project</th>
+                                <th>PO Ref</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for grn in deliveries %}
+                            <tr>
+                                <td>
+                                    <a href="{{ url_for('goods_receipts.detail', gid=grn.id) }}" class="fw-bold text-decoration-none">
+                                        <code>{{ grn.grn_number }}</code>
+                                    </a>
+                                </td>
+                                <td>{{ grn.delivery_date | date_fmt }}</td>
+                                <td>{{ grn.project_name }}</td>
+                                <td>{{ grn.po_number or '—' }}</td>
+                                <td><span class="badge bg-success">{{ grn.status }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="fa-solid fa-truck-ramp-box fa-2x mb-2 text-secondary opacity-50"></i>
+                    <p class="mb-0">No goods delivery receipts logged yet.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Invoices Pane -->
+            <div class="tab-pane fade p-3" id="invoices-pane" role="tabpanel">
+                {% if invoices %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Invoice Code</th>
+                                <th>Vendor Inv #</th>
+                                <th>Invoice Date</th>
+                                <th>Project</th>
+                                <th class="text-end">Total Amount</th>
+                                <th class="text-end">Paid Amount</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for inv in invoices %}
+                            <tr>
+                                <td><code>{{ inv.invoice_code }}</code></td>
+                                <td>{{ inv.supplier_invoice_no }}</td>
+                                <td>{{ inv.invoice_date | date_fmt }}</td>
+                                <td>{{ inv.project_name }}</td>
+                                <td class="text-end fw-semibold">{{ inv.total_amount | currency }}</td>
+                                <td class="text-end text-success">{{ inv.paid_amount | currency }}</td>
+                                <td><span class="badge bg-secondary">{{ inv.status }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="fa-solid fa-file-invoice fa-2x mb-2 text-secondary opacity-50"></i>
+                    <p class="mb-0">No supplier invoices registered yet.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Payments Pane -->
+            <div class="tab-pane fade p-3" id="payments-pane" role="tabpanel">
+                {% if payments %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Payment Ref</th>
+                                <th>Date</th>
+                                <th>Invoice</th>
+                                <th>Method</th>
+                                <th class="text-end">Disbursed Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for pay in payments %}
+                            <tr>
+                                <td><code>{{ pay.payment_number }}</code></td>
+                                <td>{{ pay.payment_date | date_fmt }}</td>
+                                <td><code>{{ pay.invoice_code }}</code></td>
+                                <td>{{ pay.payment_method }}</td>
+                                <td class="text-end fw-bold text-success">{{ pay.amount | currency }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="fa-solid fa-receipt fa-2x mb-2 text-secondary opacity-50"></i>
+                    <p class="mb-0">No payment disbursements recorded yet.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Fuel Supply Pane -->
+            <div class="tab-pane fade p-3" id="fuel-pane" role="tabpanel">
+                {% if fuel_records %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Fuel Code</th>
+                                <th>Date</th>
+                                <th>Project</th>
+                                <th>Equipment</th>
+                                <th>Quantity</th>
+                                <th>Rate/Litre</th>
+                                <th class="text-end">Total Cost</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for f in fuel_records %}
+                            <tr>
+                                <td><code>{{ f.fuel_code }}</code></td>
+                                <td>{{ f.transaction_date | date_fmt }}</td>
+                                <td>{{ f.project_name }}</td>
+                                <td>{{ f.equipment_name or 'Storage Bulk' }}</td>
+                                <td>{{ f.quantity_litres }} L</td>
+                                <td>{{ f.rate_per_litre | currency }}</td>
+                                <td class="text-end fw-semibold">{{ f.total_cost | currency }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="fa-solid fa-gas-pump fa-2x mb-2 text-secondary opacity-50"></i>
+                    <p class="mb-0">No fuel purchase or delivery transactions logged from this supplier.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if current_user_role == 'Admin' %}
+<!-- Delete Modal -->
+<div class="modal fade" id="deleteSupplierModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="deleteModalLabel"><i class="fa-solid fa-triangle-exclamation me-2"></i>Delete Supplier</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to permanently delete supplier <strong>{{ s.name }}</strong> (<code>{{ s.supplier_code }}</code>)?</p>
+                <div class="alert alert-warning small mb-0">
+                    <i class="fa-solid fa-shield-halved me-1"></i>
+                    The system will prevent deletion if any purchase orders, deliveries, invoices, or fuel logs reference this supplier. In that case, deactivate the supplier instead.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" action="{{ url_for('suppliers.delete', sid=s.id) }}">
+                    <button type="submit" class="btn btn-danger"><i class="fa-solid fa-trash me-1"></i> Confirm Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

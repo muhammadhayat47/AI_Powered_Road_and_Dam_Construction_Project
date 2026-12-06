@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block title %}AI Construction Risk Assessment Report{% endblock %}
+{% block page_title %}AI Construction Risk Assessment Report{% endblock %}
+{% block page_subtitle %}Enterprise portfolio evaluation of budget-overrun and schedule-delay risks{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 no-print">
+    <a href="{{ url_for('reports.index') }}" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i> Back to Reports</a>
+    <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">
+        <i class="fa-solid fa-print me-1"></i> Print / Save as PDF
+    </button>
+</div>
+
+<div class="card p-4 bg-white shadow-sm border">
+    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
+        <div>
+            <h4 class="fw-bold mb-1 text-dark">Enterprise Construction Risk & Schedule Delay Report</h4>
+            <div class="text-secondary small">Decision-Support Indicator Audit &bull; Generated: {{ generated_at }}</div>
+        </div>
+        <div class="text-end">
+            <span class="badge bg-dark fs-6">PMBOK EVM & scikit-learn</span>
+            <small class="d-block text-muted">Author: Zimran Ahmad (FYP)</small>
+        </div>
+    </div>
+
+    <!-- Multi-Project Risk Matrix Table -->
+    <div class="table-responsive mb-4">
+        <table class="table table-bordered align-middle" style="font-size: 0.85rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Project</th>
+                    <th>Type</th>
+                    <th>Budget (PKR)</th>
+                    <th>Utilization</th>
+                    <th>Progress</th>
+                    <th>CPI</th>
+                    <th>SPI</th>
+                    <th>Budget Risk</th>
+                    <th>Schedule Risk</th>
+                    <th>Overall Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ev in evaluations %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">{{ ev.project.name }}</div>
+                        <small class="text-muted"><code>{{ ev.project.code }}</code></small>
+                    </td>
+                    <td>{{ ev.project.type }}</td>
+                    <td>{{ ev.approved_budget|currency }}</td>
+                    <td>{{ ev.budget_utilization }}%</td>
+                    <td>{{ ev.actual_progress }}% (Plan: {{ ev.planned_progress }}%)</td>
+                    <td class="fw-bold {% if ev.cpi < 0.85 %}text-danger{% elif ev.cpi < 0.98 %}text-warning{% else %}text-success{% endif %}">{{ ev.cpi }}</td>
+                    <td class="fw-bold {% if ev.spi < 0.85 %}text-danger{% elif ev.spi < 0.98 %}text-warning{% else %}text-success{% endif %}">{{ ev.spi }}</td>
+                    <td>
+                        <span class="badge {% if ev.budget_risk_level == 'High' %}badge-risk-high{% elif ev.budget_risk_level == 'Medium' %}badge-risk-medium{% else %}badge-risk-low{% endif %}">
+                            {{ ev.budget_risk_level }} ({{ ev.budget_risk_score }})
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge {% if ev.schedule_risk_level == 'High' %}badge-risk-high{% elif ev.schedule_risk_level == 'Medium' %}badge-risk-medium{% else %}badge-risk-low{% endif %}">
+                            {{ ev.schedule_risk_level }} ({{ ev.schedule_risk_score }})
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge {% if ev.overall_risk_level == 'High' %}bg-danger{% elif ev.overall_risk_level == 'Medium' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                            {{ ev.overall_risk_level }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Targeted Engineering Recommendations Section -->
+    <h6 class="fw-bold border-bottom pb-2 mb-3"><i class="fa-solid fa-compass-drafting me-2 text-danger"></i> Project Risk Factors & Corrective Actions</h6>
+    <div class="row g-3">
+        {% for ev in evaluations %}
+        <div class="col-md-6">
+            <div class="p-3 rounded border {% if ev.overall_risk_level == 'High' %}border-danger bg-danger bg-opacity-10{% elif ev.overall_risk_level == 'Medium' %}border-warning bg-warning bg-opacity-10{% else %}bg-light{% endif %}">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <strong class="text-dark">[{{ ev.project.code }}] {{ ev.project.name }}</strong>
+                    <span class="badge {% if ev.overall_risk_level == 'High' %}bg-danger{% elif ev.overall_risk_level == 'Medium' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                        {{ ev.overall_risk_level }} Risk
+                    </span>
+                </div>
+                <div class="small text-muted mb-2">
+                    Overdue Tasks: <strong>{{ ev.overdue_tasks }}</strong> &bull; Progress Variance: <strong>{{ ev.progress_variance }}%</strong>
+                </div>
+                <div class="small text-dark">
+                    <strong>Primary Recommendation:</strong>
+                    <p class="mb-0">{{ ev.recommendations[0] if ev.recommendations else 'Maintain standard site quality inspections.' }}</p>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Sign-off Block -->
+    <div class="row pt-5 mt-4 border-top">
+        <div class="col-6 text-center">
+            <div style="border-top: 1px solid #999; margin: 0 40px; padding-top: 5px;" class="small text-muted">
+                Quality Assurance & Risk Assessment Officer
+            </div>
+        </div>
+        <div class="col-6 text-center">
+            <div style="border-top: 1px solid #999; margin: 0 40px; padding-top: 5px;" class="small text-muted">
+                Senior Infrastructure Project Director
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

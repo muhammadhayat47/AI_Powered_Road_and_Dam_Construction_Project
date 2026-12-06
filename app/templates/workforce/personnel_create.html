@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% block title %}Add New Personnel{% endblock %}
+{% block page_title %}Add New Personnel{% endblock %}
+{% block page_subtitle %}Create a new workforce member record{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-lg-9">
+
+<form method="POST" id="personnelForm">
+    <!-- Personal Information -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+            <i class="fa-solid fa-user me-2"></i>Personal Information
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
+                    <input type="text" name="full_name" value="{{ form.get('full_name','') }}" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Father / Guardian Name</label>
+                    <input type="text" name="father_guardian" value="{{ form.get('father_guardian','') }}" class="form-control">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Phone Number <span class="text-danger">*</span></label>
+                    <input type="tel" name="phone" value="{{ form.get('phone','') }}" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Email</label>
+                    <input type="email" name="email" value="{{ form.get('email','') }}" class="form-control">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Emergency Contact</label>
+                    <input type="tel" name="emergency_contact" value="{{ form.get('emergency_contact','') }}" class="form-control">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Address</label>
+                    <textarea name="address" class="form-control" rows="2">{{ form.get('address','') }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Identity & Verification Information -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-info text-dark fw-semibold">
+            <i class="fa-solid fa-id-card me-2"></i>Identity &amp; National Documentation
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">CNIC Number</label>
+                    <input type="text" name="cnic" value="{{ form.get('cnic','') }}" class="form-control"
+                           placeholder="12345-1234567-1" pattern="^\d{5}-\d{7}-\d$"
+                           title="Pakistani CNIC: 13 digits format XXXXX-XXXXXXX-X">
+                    <small class="text-muted">Standard 13-digit Pakistani CNIC with dashes.</small>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Nationality</label>
+                    <input type="text" name="nationality" value="{{ form.get('nationality','Pakistani') }}" class="form-control"
+                           placeholder="Pakistani">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Passport Number (Optional)</label>
+                    <input type="text" name="passport_number" value="{{ form.get('passport_number','') }}" class="form-control"
+                           placeholder="e.g. PK1234567" maxlength="20">
+                    <small class="text-muted">Required only for international staff or travel.</small>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Passport Expiry Date</label>
+                    <input type="date" name="passport_expiry" value="{{ form.get('passport_expiry','') }}" class="form-control">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Employment Information -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-success text-white">
+            <i class="fa-solid fa-briefcase me-2"></i>Employment Information
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Personnel ID (Auto-generated)</label>
+                    <input type="text" class="form-control bg-light" value="{{ new_id_preview }}" readonly>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Designation <span class="text-danger">*</span></label>
+                    <select name="designation_id" class="form-select" required>
+                        <option value="">— Select Designation —</option>
+                        {% for d in designations %}
+                        <option value="{{ d.id }}" {% if form.get('designation_id') == d.id|string %}selected{% endif %}>{{ d.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Department / Trade</label>
+                    <input type="text" name="department" value="{{ form.get('department','') }}" class="form-control" placeholder="e.g. Civil, Electrical">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Assigned Project</label>
+                    <select name="project_id" class="form-select">
+                        <option value="">— None / Unassigned —</option>
+                        {% for pr in projects %}
+                        <option value="{{ pr.id }}" {% if form.get('project_id') == pr.id|string %}selected{% endif %}>{{ pr.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Employment Type <span class="text-danger">*</span></label>
+                    <select name="employment_type" class="form-select" required>
+                        <option value="">— Select Type —</option>
+                        {% for t in ['Permanent','Contract','Temporary','Daily Wage'] %}
+                        <option value="{{ t }}" {% if form.get('employment_type') == t %}selected{% endif %}>{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Joining Date <span class="text-danger">*</span></label>
+                    <input type="date" name="joining_date" value="{{ form.get('joining_date','') }}" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Salary / Daily Wage (PKR)</label>
+                    <input type="number" step="0.01" min="0" name="salary" value="{{ form.get('salary','') }}" class="form-control" placeholder="0.00">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Status</label>
+                    <select name="status" class="form-select">
+                        {% for s in ['Active','On Leave','Inactive'] %}
+                        <option value="{{ s }}" {% if form.get('status', 'Active') == s %}selected{% endif %}>{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notes -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-secondary text-white">
+            <i class="fa-solid fa-note-sticky me-2"></i>Additional Notes
+        </div>
+        <div class="card-body">
+            <textarea name="notes" class="form-control" rows="3" placeholder="Skills, certifications, or other notes…">{{ form.get('notes','') }}</textarea>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 mb-4">
+        <button type="submit" class="btn btn-primary px-4">
+            <i class="fa-solid fa-floppy-disk me-1"></i> Save Personnel
+        </button>
+        <button type="reset" class="btn btn-outline-secondary">
+            <i class="fa-solid fa-rotate-left me-1"></i> Reset Form
+        </button>
+        <a href="{{ url_for('workforce.personnel') }}" class="btn btn-outline-danger"
+           onclick="return confirm('Discard unsaved changes and go back?');">
+            <i class="fa-solid fa-xmark me-1"></i> Cancel
+        </a>
+    </div>
+</form>
+
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Record Stock Movement{% endblock %}
+{% block page_title %}Record Material Stock Movement{% endblock %}
+{% block page_subtitle %}Log incoming material consignments or site dispatches for construction activities{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-right-left text-primary me-2"></i> Material Stock Movement Log</h6>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('inventory.transaction') }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Material *</label>
+                        <select name="material_id" class="form-select" required>
+                            <option value="">-- Select Material Item --</option>
+                            {% for m in materials %}
+                            <option value="{{ m.id }}" {% if preselected_mat == m.id %}selected{% endif %}>
+                                [{{ m.item_code }}] {{ m.name }} (Available: {{ m.current_stock|int }} {{ m.unit }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Movement Type *</label>
+                            <select name="transaction_type" class="form-select" required>
+                                <option value="Stock Out" selected>Stock Out / Site Consumption (Deduct)</option>
+                                <option value="Stock In">Stock In / Vendor Consignment Receipt (Add)</option>
+                                <option value="Adjustment">Stock Audit Correction / Reconciliation</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Quantity *</label>
+                            <input type="number" step="0.01" min="0.01" name="quantity" class="form-control" placeholder="Quantity in material units" required>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Transaction Date *</label>
+                            <input type="date" name="transaction_date" class="form-control" value="{{ today }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Dispatched To Construction Project</label>
+                            <select name="project_id" class="form-select">
+                                <option value="">-- None / General Stock Delivery --</option>
+                                {% for p in projects %}
+                                <option value="{{ p.id }}">[{{ p.code }}] {{ p.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold text-secondary">Notes, Delivery Challan, or Dispatch Location</label>
+                        <textarea name="notes" class="form-control" rows="3" placeholder="e.g. Dispatched for Culvert 14 concrete batching plant / Delivery Challan DC-8819"></textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                        <a href="{{ url_for('inventory.index') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-check me-1"></i> Update Stock</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

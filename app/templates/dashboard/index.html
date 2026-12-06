@@ -1,0 +1,682 @@
+{% extends 'base.html' %}
+{% block title %}Executive Dashboard{% endblock %}
+{% block page_title %}Executive Project Dashboard{% endblock %}
+{% block page_subtitle %}Comprehensive Monitoring, Budget Tracking, and Risk Alerts for Road & Dam Projects{% endblock %}
+
+{% block content %}
+<!-- Filter & Quick Switcher Bar -->
+<div class="card mb-4 bg-white shadow-sm border-0">
+    <div class="card-body py-3">
+        <form method="GET" action="{{ url_for('dashboard.index') }}" class="row g-2 align-items-center">
+            <div class="col-md-5 col-sm-12">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light text-dark fw-bold"><i class="fa-solid fa-filter me-1 text-primary"></i> Focus Project:</span>
+                    <select name="project_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">-- All Projects (Global Portfolio View) --</option>
+                        {% for p in all_projects %}
+                        <option value="{{ p.id }}" {% if selected_project_id == p.id %}selected{% endif %}>
+                            [{{ p.code }}] {{ p.name }} ({{ p.type }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="col-md-7 col-sm-12 text-md-end text-start">
+                <a href="{{ url_for('projects.index', type='Road') }}" class="badge bg-light text-dark border me-1 text-decoration-none hover-badge" title="Filter Road Projects">
+                    <i class="fa-solid fa-road text-warning me-1"></i> Road Projects: {{ road_projects }}
+                </a>
+                <a href="{{ url_for('projects.index', type='Dam') }}" class="badge bg-light text-dark border me-1 text-decoration-none hover-badge" title="Filter Dam Projects">
+                    <i class="fa-solid fa-water text-primary me-1"></i> Dam Projects: {{ dam_projects }}
+                </a>
+                <a href="{{ url_for('projects.index', status='Active') }}" class="badge bg-success-subtle text-success border border-success-subtle me-1 text-decoration-none hover-badge" title="Filter Active Projects">
+                    <i class="fa-solid fa-play me-1"></i> Active: {{ active_projects }}
+                </a>
+                {% if delayed_projects > 0 %}
+                <a href="{{ url_for('projects.index', status='Delayed') }}" class="badge bg-danger-subtle text-danger border border-danger-subtle text-decoration-none hover-badge" title="Filter Delayed Projects">
+                    <i class="fa-solid fa-clock-rotate-left me-1"></i> Delayed: {{ delayed_projects }}
+                </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Primary Financial & Progress KPI Cards (All Clickable) -->
+<div class="row g-3 mb-3">
+    <!-- Total Budget -> Projects -->
+    <div class="col-xl-3 col-md-6">
+        <a href="{{ url_for('projects.index') }}" class="text-decoration-none d-block h-100" title="View all projects and approved budgets" tabindex="0">
+            <div class="stat-card clickable-card d-flex align-items-center">
+                <div class="stat-icon navy me-3">
+                    <i class="fa-solid fa-sack-dollar text-primary"></i>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center justify-content-between">
+                        <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Approved Budget</small>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-muted card-arrow-hint ms-2" style="font-size: 0.7rem;"></i>
+                    </div>
+                    <h5 class="fw-bold mb-0 text-dark">{{ total_budget|currency }}</h5>
+                    <small class="text-secondary">Allocated project funds</small>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Total Expenditure -> Expenses -->
+    <div class="col-xl-3 col-md-6">
+        <a href="{{ url_for('expenses.index') }}" class="text-decoration-none d-block h-100" title="View all recorded expense disbursements" tabindex="0">
+            <div class="stat-card clickable-card d-flex align-items-center">
+                <div class="stat-icon amber me-3">
+                    <i class="fa-solid fa-file-invoice-dollar text-warning"></i>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center justify-content-between">
+                        <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Total Spent</small>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-muted card-arrow-hint ms-2" style="font-size: 0.7rem;"></i>
+                    </div>
+                    <h5 class="fw-bold mb-0 text-dark">{{ total_spent|currency }}</h5>
+                    <span class="badge {% if budget_utilization > 90 %}bg-danger{% elif budget_utilization > 75 %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}" style="font-size: 0.72rem;">
+                        {{ budget_utilization }}% Utilized
+                    </span>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Average Progress -> Tasks -->
+    <div class="col-xl-3 col-md-6">
+        <a href="{{ url_for('tasks.index') }}" class="text-decoration-none d-block h-100" title="View all project tasks and earned value" tabindex="0">
+            <div class="stat-card clickable-card d-flex align-items-center">
+                <div class="stat-icon emerald me-3">
+                    <i class="fa-solid fa-bars-progress text-success"></i>
+                </div>
+                <div class="w-100">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <small class="text-muted text-uppercase fw-bold" style="font-size: 0.72rem;">Average Progress</small>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-muted card-arrow-hint ms-2" style="font-size: 0.7rem;"></i>
+                    </div>
+                    <h5 class="fw-bold mb-1 text-dark">{{ avg_progress }}%</h5>
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ avg_progress }}%;"></div>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Alerts Summary -> Overdue / Shortages -->
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card d-flex align-items-center justify-content-between p-2">
+            <a href="{{ url_for('tasks.index', overdue='1') }}" class="text-decoration-none flex-grow-1 p-2 rounded hover-subcard border-end" title="View overdue tasks">
+                <div class="d-flex align-items-center">
+                    <div class="stat-icon rose me-2" style="width:36px;height:36px;font-size:1rem;">
+                        <i class="fa-solid fa-triangle-exclamation text-danger"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold text-dark fs-6">{{ overdue_count }}</div>
+                        <small class="text-danger fw-semibold" style="font-size: 0.7rem;">Overdue Tasks</small>
+                    </div>
+                </div>
+            </a>
+            <a href="{{ url_for('inventory.index', low_stock='1') }}" class="text-decoration-none flex-grow-1 p-2 rounded hover-subcard ms-1" title="View low stock material alerts">
+                <div class="d-flex align-items-center">
+                    <div class="stat-icon amber me-2" style="width:36px;height:36px;font-size:1rem;">
+                        <i class="fa-solid fa-boxes-packing text-warning"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold text-dark fs-6">{{ low_stock_count }}</div>
+                        <small class="text-warning text-dark fw-semibold" style="font-size: 0.7rem;">Low Stock Alerts</small>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Operations & Logistics Quick Navigation Cards (All Clickable) -->
+<div class="row g-3 mb-4">
+    <!-- Suppliers & Vendors -->
+    <div class="col-xl-3 col-md-6">
+        <a href="{{ url_for('suppliers.index') }}" class="text-decoration-none d-block h-100" title="Navigate to Suppliers & Vendors Directory" tabindex="0">
+            <div class="stat-card clickable-card d-flex align-items-center py-2 px-3 border-start border-4 border-primary">
+                <div class="stat-icon navy me-3" style="width:42px;height:42px;font-size:1.1rem;">
+                    <i class="fa-solid fa-truck-field text-primary"></i>
+                </div>
+                <div class="flex-grow-1">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <small class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Suppliers &amp; Vendors</small>
+                        <i class="fa-solid fa-chevron-right text-muted card-arrow-hint" style="font-size: 0.7rem;"></i>
+                    </div>
+                    <h6 class="fw-bold mb-0 text-dark">{{ supplier_count }} Registered</h6>
+                    <small class="text-secondary" style="font-size: 0.72rem;">Directory &amp; Accounts</small>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Purchase Orders -->
+    <div class="col-xl-3 col-md-6">
+        <a href="{{ url_for('purchase_orders.index') }}" class="text-decoration-none d-block h-100" title="Navigate to Purchase Orders" tabindex="0">
+            <div class="stat-card clickable-card d-flex align-items-center py-2 px-3 border-start border-4 border-info">
+                <div class="stat-icon cyan me-3" style="width:42px;height:42px;font-size:1.1rem;">
+                    <i class="fa-solid fa-cart-shopping text-info"></i>
+                </div>
+                <div class="flex-grow-1">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <small class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Purchase Orders</small>
+                        <i class="fa-solid fa-chevron-right text-muted card-arrow-hint" style="font-size: 0.7rem;"></i>
+                    </div>
+                    <h6 class="fw-bold mb-0 text-dark">{{ po_count }} Issued</h6>
+                    <small class="text-secondary" style="font-size: 0.72rem;">Procurement Orders</small>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Goods Receipts (GRN) -->
+    <div class="col-xl-3 col-md-6">
+        <a href="{{ url_for('goods_receipts.index') }}" class="text-decoration-none d-block h-100" title="Navigate to Goods Receipts (GRN)" tabindex="0">
+            <div class="stat-card clickable-card d-flex align-items-center py-2 px-3 border-start border-4 border-success">
+                <div class="stat-icon emerald me-3" style="width:42px;height:42px;font-size:1.1rem;">
+                    <i class="fa-solid fa-clipboard-check text-success"></i>
+                </div>
+                <div class="flex-grow-1">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <small class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">Goods Receipts (GRN)</small>
+                        <i class="fa-solid fa-chevron-right text-muted card-arrow-hint" style="font-size: 0.7rem;"></i>
+                    </div>
+                    <h6 class="fw-bold mb-0 text-dark">{{ grn_count }} Logged</h6>
+                    <small class="text-secondary" style="font-size: 0.72rem;">Site Delivery Intake</small>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- AI Construction Prediction & Risk -->
+    <div class="col-xl-3 col-md-6">
+        <a href="{{ url_for('ai_prediction.index') }}" class="text-decoration-none d-block h-100" title="Open AI Construction Prediction Engine" tabindex="0">
+            <div class="stat-card clickable-card d-flex align-items-center py-2 px-3 border-start border-4 border-warning">
+                <div class="stat-icon amber me-3" style="width:42px;height:42px;font-size:1.1rem;">
+                    <i class="fa-solid fa-brain text-warning"></i>
+                </div>
+                <div class="flex-grow-1">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <small class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">AI Construction Forecast</small>
+                        <i class="fa-solid fa-chevron-right text-muted card-arrow-hint" style="font-size: 0.7rem;"></i>
+                    </div>
+                    <h6 class="fw-bold mb-0 text-dark">Site &amp; Cost Predictor</h6>
+                    <small class="text-secondary" style="font-size: 0.72rem;">Image &amp; Parametric AI</small>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- Visual Charts Row 1: Progress & Budgets -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-chart-column me-2 text-primary"></i> Project Progress: Planned vs Actual (%)</h6>
+                <a href="{{ url_for('projects.index') }}" class="btn btn-sm btn-link p-0 text-decoration-none" title="Open Projects Directory">
+                    View Projects <i class="fa-solid fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 280px;">
+                    <canvas id="progressChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-chart-pie me-2 text-warning"></i> Expense Distribution by Category</h6>
+                <a href="{{ url_for('expenses.index') }}" class="btn btn-sm btn-link p-0 text-decoration-none" title="Open Expenses Ledger">
+                    View Expenses <i class="fa-solid fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 280px;">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Visual Charts Row 2: Budget Comparison & Risk Breakdown -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-money-bill-trend-up me-2 text-success"></i> Approved Budget vs Actual Expenditure (PKR Millions)</h6>
+                <a href="{{ url_for('reports.index') }}" class="btn btn-sm btn-link p-0 text-decoration-none" title="Open Financial & Burn Reports">
+                    Financial Reports <i class="fa-solid fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 280px;">
+                    <canvas id="budgetBarChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-shield-halved me-2 text-danger"></i> AI Risk Status Distribution</h6>
+                <a href="{{ url_for('risk.index') }}" class="btn btn-sm btn-link p-0 text-decoration-none">View Matrix</a>
+            </div>
+            <div class="card-body">
+                <div style="position: relative; height: 280px;">
+                    <canvas id="riskDoughnutChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Operations Section: Overdue Tasks & Low-Stock Alerts -->
+<div class="row g-4">
+    <!-- Overdue Tasks -->
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold text-danger"><i class="fa-solid fa-triangle-exclamation me-2"></i> Overdue Tasks Awaiting Action ({{ overdue_count }})</h6>
+                <a href="{{ url_for('tasks.index', overdue='1') }}" class="btn btn-sm btn-outline-danger">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Task Details</th>
+                            <th>Project</th>
+                            <th>Due Date</th>
+                            <th>Progress</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if overdue_tasks %}
+                            {% for t in overdue_tasks %}
+                            <tr>
+                                <td>
+                                    <div class="fw-bold text-dark">{{ t.task_name }}</div>
+                                    <small class="badge {% if t.priority == 'Critical' %}bg-danger{% else %}bg-warning text-dark{% endif %}" style="font-size: 0.68rem;">{{ t.priority }}</small>
+                                    <small class="text-muted ms-1">{{ t.wbs_phase }}</small>
+                                </td>
+                                <td><span class="badge bg-light text-dark border">{{ t.project_code }}</span></td>
+                                <td>
+                                    <div class="text-danger fw-semibold small">{{ t.planned_end_date|date_fmt }}</div>
+                                    <small class="text-muted">({{ t.days_late }} days late)</small>
+                                </td>
+                                <td style="width: 120px;">
+                                    <div class="d-flex align-items-center">
+                                        <div class="progress flex-grow-1 me-2" style="height: 6px;">
+                                            <div class="progress-bar bg-warning" style="width: {{ t.actual_progress }}%;"></div>
+                                        </div>
+                                        <small class="fw-bold">{{ t.actual_progress|int }}%</small>
+                                    </div>
+                                </td>
+                                <td class="text-end">
+                                    <a href="{{ url_for('tasks.edit', task_id=t.id) }}" class="btn btn-sm btn-light border" title="Update Task Progress">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">
+                                    <i class="fa-solid fa-circle-check text-success fs-4 d-block mb-2"></i>
+                                    No overdue tasks detected for the active filter.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Low-Stock Inventory Alerts -->
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold text-warning text-dark"><i class="fa-solid fa-boxes-packing me-2 text-warning"></i> Material Shortage Alerts ({{ low_stock_count }})</h6>
+                <a href="{{ url_for('inventory.index', low_stock='1') }}" class="btn btn-sm btn-outline-secondary">Inventory</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Material</th>
+                            <th>Stock / Min</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if low_stock_materials %}
+                            {% for m in low_stock_materials %}
+                            <tr>
+                                <td>
+                                    <div class="fw-bold text-dark">{{ m.name }}</div>
+                                    <small class="text-muted">{{ m.item_code }} &bull; {{ m.category }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-danger-subtle text-danger fw-bold border border-danger-subtle">
+                                        {{ m.current_stock|int }} {{ m.unit }}
+                                    </span>
+                                    <small class="text-muted d-block" style="font-size: 0.72rem;">Min: {{ m.minimum_threshold|int }} {{ m.unit }}</small>
+                                </td>
+                                <td class="text-end">
+                                    <a href="{{ url_for('inventory.transaction', material_id=m.id) }}" class="btn btn-sm btn-outline-primary" title="Record Stock In">
+                                        <i class="fa-solid fa-dolly me-1"></i> Restock
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-4">
+                                    <i class="fa-solid fa-circle-check text-success fs-4 d-block mb-2"></i>
+                                    All materials currently exceed safety thresholds.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Determine active colors based on theme (white in dark mode for maximum contrast and legibility)
+    function getThemePalette() {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        return {
+            isDark: isDark,
+            // In dark mode, pure #ffffff ensures axes, percentages, and labels are 100% readable
+            textColor: isDark ? '#ffffff' : '#0f172a',
+            gridColor: isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.08)',
+            plannedBarBg: isDark ? '#64748b' : '#94a3b8',
+            actualBarBg: '#0284c7',
+            budgetBarBg: isDark ? '#38bdf8' : '#0f2b48',
+            spentBarBg: '#f59e0b'
+        };
+    }
+
+    let pal = getThemePalette();
+
+    // 1. Progress Chart (Planned vs Actual)
+    const ctxProg = document.getElementById('progressChart').getContext('2d');
+    const labelsProg = {{ chart_labels|safe }};
+    const projectIds = {{ chart_project_ids|safe }};
+    const dataPlanned = {{ chart_planned|safe }};
+    const dataActual = {{ chart_actual|safe }};
+
+    const chartProg = new Chart(ctxProg, {
+        type: 'bar',
+        data: {
+            labels: labelsProg,
+            datasets: [
+                {
+                    label: 'Planned Progress (%)',
+                    data: dataPlanned,
+                    backgroundColor: pal.plannedBarBg,
+                    borderRadius: 4
+                },
+                {
+                    label: 'Actual Progress (%)',
+                    data: dataActual,
+                    backgroundColor: pal.actualBarBg,
+                    borderRadius: 4
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            onClick: (evt, elements) => {
+                if (elements && elements.length > 0) {
+                    const idx = elements[0].index;
+                    const pid = projectIds[idx];
+                    if (pid) {
+                        window.location.href = '/projects/' + pid;
+                    }
+                }
+            },
+            onHover: (evt, elements) => {
+                evt.native.target.style.cursor = elements && elements.length ? 'pointer' : 'default';
+            },
+            plugins: {
+                legend: {
+                    labels: {
+                        color: pal.textColor,
+                        font: { size: 12, weight: 'bold' }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        color: pal.textColor,
+                        font: { size: 11, weight: 'bold' }
+                    },
+                    grid: {
+                        color: pal.gridColor
+                    }
+                },
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    ticks: {
+                        color: pal.textColor,
+                        font: { size: 12, weight: 'bold' },
+                        callback: v => v + '%'
+                    },
+                    grid: {
+                        color: pal.gridColor
+                    }
+                }
+            }
+        }
+    });
+
+    // 2. Budget vs Spent Bar Chart
+    const ctxBudget = document.getElementById('budgetBarChart').getContext('2d');
+    const labelsBudget = {{ chart_budget_labels|safe }};
+    const dataBudget = {{ chart_budget_values|safe }};
+    const dataSpent = {{ chart_spent_values|safe }};
+
+    const chartBudget = new Chart(ctxBudget, {
+        type: 'bar',
+        data: {
+            labels: labelsBudget,
+            datasets: [
+                {
+                    label: 'Approved Budget (PKR M)',
+                    data: dataBudget,
+                    backgroundColor: pal.budgetBarBg,
+                    borderRadius: 4
+                },
+                {
+                    label: 'Actual Spent (PKR M)',
+                    data: dataSpent,
+                    backgroundColor: pal.spentBarBg,
+                    borderRadius: 4
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            onClick: (evt, elements) => {
+                if (elements && elements.length > 0) {
+                    const idx = elements[0].index;
+                    const pid = projectIds[idx];
+                    if (pid) {
+                        window.location.href = '/projects/' + pid;
+                    }
+                }
+            },
+            onHover: (evt, elements) => {
+                evt.native.target.style.cursor = elements && elements.length ? 'pointer' : 'default';
+            },
+            plugins: {
+                legend: {
+                    labels: {
+                        color: pal.textColor,
+                        font: { size: 12, weight: 'bold' }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        color: pal.textColor,
+                        font: { size: 11, weight: 'bold' }
+                    },
+                    grid: {
+                        color: pal.gridColor
+                    }
+                },
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        color: pal.textColor,
+                        font: { size: 12, weight: 'bold' },
+                        callback: v => v + 'M'
+                    },
+                    grid: {
+                        color: pal.gridColor
+                    }
+                }
+            }
+        }
+    });
+
+    // 3. Category Expenses Donut Chart
+    const ctxCat = document.getElementById('categoryChart').getContext('2d');
+    const catLabels = {{ chart_cat_labels|safe }};
+    const catValues = {{ chart_cat_values|safe }};
+
+    const chartCat = new Chart(ctxCat, {
+        type: 'doughnut',
+        data: {
+            labels: catLabels,
+            datasets: [{
+                data: catValues,
+                backgroundColor: [
+                    '#0284c7', '#f59e0b', '#10b981', '#6366f1',
+                    '#ec4899', '#8b5cf6', '#14b8a6', '#f97316'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            onClick: () => {
+                window.location.href = "{{ url_for('expenses.index') }}";
+            },
+            onHover: (evt, elements) => {
+                evt.native.target.style.cursor = elements && elements.length ? 'pointer' : 'default';
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        boxWidth: 12,
+                        color: pal.textColor,
+                        font: { size: 11, weight: 'bold' }
+                    }
+                }
+            }
+        }
+    });
+
+    // 4. Risk Doughnut Chart
+    const ctxRisk = document.getElementById('riskDoughnutChart').getContext('2d');
+    const riskData = {{ chart_risk_counts|safe }};
+
+    const chartRisk = new Chart(ctxRisk, {
+        type: 'pie',
+        data: {
+            labels: ['Low Risk', 'Medium Risk', 'High Risk'],
+            datasets: [{
+                data: [riskData.Low, riskData.Medium, riskData.High],
+                backgroundColor: ['#10b981', '#f59e0b', '#ef4444']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            onClick: () => {
+                window.location.href = "{{ url_for('risk.index') }}";
+            },
+            onHover: (evt, elements) => {
+                evt.native.target.style.cursor = elements && elements.length ? 'pointer' : 'default';
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        boxWidth: 12,
+                        color: pal.textColor,
+                        font: { size: 12, weight: 'bold' }
+                    }
+                }
+            }
+        }
+    });
+
+    // Dynamically update all charts when theme changes
+    function updateAllChartsTheme() {
+        const newPal = getThemePalette();
+
+        // 1. Progress Chart
+        chartProg.data.datasets[0].backgroundColor = newPal.plannedBarBg;
+        chartProg.options.scales.x.ticks.color = newPal.textColor;
+        chartProg.options.scales.x.grid.color = newPal.gridColor;
+        chartProg.options.scales.y.ticks.color = newPal.textColor;
+        chartProg.options.scales.y.grid.color = newPal.gridColor;
+        chartProg.options.plugins.legend.labels.color = newPal.textColor;
+        chartProg.update();
+
+        // 2. Budget Chart
+        chartBudget.data.datasets[0].backgroundColor = newPal.budgetBarBg;
+        chartBudget.options.scales.x.ticks.color = newPal.textColor;
+        chartBudget.options.scales.x.grid.color = newPal.gridColor;
+        chartBudget.options.scales.y.ticks.color = newPal.textColor;
+        chartBudget.options.scales.y.grid.color = newPal.gridColor;
+        chartBudget.options.plugins.legend.labels.color = newPal.textColor;
+        chartBudget.update();
+
+        // 3. Category Donut
+        chartCat.options.plugins.legend.labels.color = newPal.textColor;
+        chartCat.update();
+
+        // 4. Risk Pie
+        chartRisk.options.plugins.legend.labels.color = newPal.textColor;
+        chartRisk.update();
+    }
+
+    window.addEventListener('infraopsThemeChanged', updateAllChartsTheme);
+    new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+            if (m.attributeName === 'data-theme') {
+                updateAllChartsTheme();
+            }
+        });
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+});
+</script>
+{% endblock %}

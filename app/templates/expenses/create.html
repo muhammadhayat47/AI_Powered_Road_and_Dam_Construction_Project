@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Record Expense{% endblock %}
+{% block page_title %}Record Construction Expense{% endblock %}
+{% block page_subtitle %}Log expenditure against approved project budget with automatic overrun checks{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-file-invoice-dollar text-primary me-2"></i> New Expense Entry</h6>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('expenses.create') }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Charge to Project *</label>
+                        <select name="project_id" class="form-select" required>
+                            <option value="">-- Select Project --</option>
+                            {% for p in projects %}
+                            <option value="{{ p.id }}" {% if preselected_project == p.id or form_data.get('project_id') == p.id|string %}selected{% endif %}>
+                                [{{ p.code }}] {{ p.name }} (Budget: {{ p.approved_budget|currency }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Expense Date *</label>
+                            <input type="date" name="expense_date" class="form-control" value="{{ form_data.get('expense_date', today) }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Expense Category *</label>
+                            <select name="category" class="form-select" required>
+                                <option value="">-- Select Category --</option>
+                                {% for cat in categories %}
+                                <option value="{{ cat }}" {% if form_data.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Amount (PKR) *</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light">PKR</span>
+                                <input type="number" step="0.01" min="0.01" name="amount" class="form-control fw-bold" placeholder="e.g. 450000.00" value="{{ form_data.get('amount', '') }}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Invoice / Voucher / Receipt Number</label>
+                            <input type="text" name="invoice_number" class="form-control" placeholder="e.g. INV-2026-0482" value="{{ form_data.get('invoice_number', '') }}">
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold text-secondary">Disbursement Description & Vendor Details</label>
+                        <textarea name="description" class="form-control" rows="3" placeholder="State purpose of disbursement, contractor/vendor name, purchase order references...">{{ form_data.get('description', '') }}</textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                        <a href="{{ url_for('expenses.index') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-receipt me-1"></i> Record & Deduct from Budget</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

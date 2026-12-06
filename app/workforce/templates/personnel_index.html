@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Personnel Directory{% endblock %}
+{% block page_title %}Personnel Directory{% endblock %}
+{% block content %}
+<h2>Personnel Directory</h2>
+{% if personnel %}
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Personnel ID</th>
+            <th>Full Name</th>
+            <th>Designation</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in personnel %}
+        <tr>
+            <td>{{ p.id }}</td>
+            <td>{{ p.personnel_id }}</td>
+            <td>{{ p.full_name }}</td>
+            <td>{{ p.designation_id }}</td>
+            <td>{{ p.status }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No personnel records found.</p>
+{% endif %}
+<a href="{{ url_for('workforce.personnel_create') }}" class="btn btn-primary mt-3">Add New Personnel</a>
+{% endblock %}

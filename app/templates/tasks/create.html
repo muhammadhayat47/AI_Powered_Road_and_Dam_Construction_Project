@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Create Task{% endblock %}
+{% block page_title %}Add Construction Task{% endblock %}
+{% block page_subtitle %}Assign a new Work Breakdown Structure task to a construction project{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-list-check text-primary me-2"></i> New Task Details</h6>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('tasks.create') }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Target Project *</label>
+                        <select name="project_id" class="form-select" required>
+                            <option value="">-- Select Project --</option>
+                            {% for p in projects %}
+                            <option value="{{ p.id }}" {% if preselected_project == p.id or form_data.get('project_id') == p.id|string %}selected{% endif %}>
+                                [{{ p.code }}] {{ p.name }} ({{ p.type }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold text-secondary">Task Title *</label>
+                            <input type="text" name="task_name" class="form-control" placeholder="e.g. Spillway Ogee Weir Concrete Pouring" value="{{ form_data.get('task_name', '') }}" required>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold text-secondary">WBS Phase Category *</label>
+                            <input type="text" name="wbs_phase" class="form-control" placeholder="e.g. Structural Works / Earthwork" value="{{ form_data.get('wbs_phase', '') }}" required>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Planned Start Date *</label>
+                            <input type="date" name="planned_start_date" class="form-control" value="{{ form_data.get('planned_start_date', '') }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Planned Completion Date *</label>
+                            <input type="date" name="planned_end_date" class="form-control" value="{{ form_data.get('planned_end_date', '') }}" required>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Task Priority</label>
+                            <select name="priority" class="form-select">
+                                <option value="Medium" selected>Medium</option>
+                                <option value="High">High</option>
+                                <option value="Critical">Critical (Direct Critical Path Impact)</option>
+                                <option value="Low">Low</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold text-secondary">Assigned Field Supervisor</label>
+                            <select name="assigned_to" class="form-select">
+                                <option value="">-- Unassigned --</option>
+                                {% for u in users %}
+                                <option value="{{ u.id }}">{{ u.full_name }} ({{ u.role }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold text-secondary">Task Description & Technical Specifications</label>
+                        <textarea name="description" class="form-control" rows="3" placeholder="Provide quality control criteria, machinery requirements, or survey markers...">{{ form_data.get('description', '') }}</textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                        <a href="{{ url_for('tasks.index') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-check me-1"></i> Register Task</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
